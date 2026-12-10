@@ -1,0 +1,141 @@
+== identity ==
+PASS  hostname ps5
+PASS  user ps5 exists
+PASS  group ps5 exists
+PASS  authorized_keys present
+PASS  .ssh mode 700
+PASS  authorized_keys mode 600
+== package state ==
+PASS  dpkg --audit clean
+PASS  apt-get check
+PASS  package systemd
+PASS  package udev
+PASS  package dbus
+PASS  package network-manager
+PASS  package wpasupplicant
+PASS  package openssh-server
+PASS  package sudo
+PASS  package linux-ps5
+PASS  package linux-firmware-amd-graphics
+PASS  package libdrm-amdgpu1
+PASS  package python3
+PASS  package python3-jinja2
+PASS  package e2fsprogs
+PASS  package cloud-guest-utils
+PASS  package kexec-tools
+PASS  package initramfs-tools
+PASS  package kmod
+PASS  package parted
+PASS  package gdisk
+PASS  package systemd-zram-generator
+PASS  package rocm-core
+PASS  package hip-runtime-amd
+PASS  package hsa-rocr
+PASS  package comgr
+PASS  package rocblas
+PASS  package rocsolver
+PASS  package hipblas
+PASS  package hipblaslt
+PASS  package roctracer
+INFO  optional package absent: mesa-vulkan-drivers
+INFO  optional package absent: libvulkan1
+INFO  optional package absent: python3-numpy
+INFO  optional package absent: gcc
+INFO  optional package absent: make
+INFO  optional package present: libc6-dev
+INFO  optional package absent: libelf-dev
+INFO  optional package absent: libssl-dev
+INFO  optional package absent: bison
+INFO  optional package absent: flex
+INFO  optional package absent: bc
+INFO  optional package absent: dwarves
+INFO  optional package absent: rocm-llvm
+INFO  optional package absent: openmp-extras-runtime
+== removed desktop / services ==
+PASS  removed: ubuntu-desktop
+PASS  removed: ubuntu-desktop-minimal
+PASS  removed: gdm3
+PASS  removed: gnome-shell
+PASS  removed: snapd
+PASS  removed: cloud-init
+PASS  removed: cups
+PASS  removed: avahi-daemon
+PASS  removed: bluez
+PASS  removed: bluetooth
+PASS  removed: ModemManager
+PASS  removed: fwupd
+PASS  removed: packagekit
+PASS  removed: apport
+PASS  removed: whoopsie
+PASS  removed: unattended-upgrades
+PASS  removed: ubuntu-pro-client
+PASS  removed: sssd
+PASS  removed: openvpn
+PASS  removed: samba
+PASS  removed: restic
+== services ==
+PASS  enabled ssh.service
+PASS  enabled ssh.socket
+PASS  enabled NetworkManager.service
+PASS  enabled systemd-resolved.service
+PASS  enabled systemd-timesyncd.service
+PASS  enabled systemd-oomd.service
+PASS  enabled ps5-stage-firmware.service
+PASS  enabled ps5-stage-gpu-firmware.service
+PASS  enabled grow-rootfs.service
+PASS  enabled strata.service
+PASS  absent/disabled gdm3.service
+PASS  absent/disabled snapd.service
+PASS  absent/disabled cups.service
+PASS  absent/disabled avahi-daemon.service
+PASS  absent/disabled bluetooth.service
+PASS  absent/disabled ModemManager.service
+PASS  default target multi-user
+== kernel / firmware ==
+INFO  kernel modules: 7.2.3
+PASS  vmlinuz
+PASS  initrd
+PASS  moal.ko
+PASS  mlan.ko
+PASS  patched amdgpu.ko
+PASS  IW620 firmware
+PASS  cyan_skillfish firmware
+PASS  moal.conf
+PASS  modules-load moal
+PASS  zz-update-boot
+PASS  grow-rootfs
+PASS  ps5-stage-firmware
+PASS  ps5-stage-gpu-firmware
+== ROCm runtime ==
+PASS  lib libamdhip64.so.7
+PASS  lib libhsa-runtime64.so.1
+PASS  lib libhipblas.so.3
+PASS  lib libhipblaslt.so.1
+PASS  lib librocblas.so.5
+PASS  lib librocsolver.so.0
+PASS  lib librocroller.so.1
+PASS  lib libamd_comgr.so.3
+PASS  lib librocblas.so.5.8
+PASS  ldd libhipblas.so.3
+PASS  ldd libhipblaslt.so.1
+PASS  ldd librocsolver.so.0
+PASS  ldd librocblas.so.5.8
+PASS  rocminfo present
+INFO  vulkaninfo absent (HIP-only image)
+== Strata server ==
+PASS  serve/server.py
+PASS  strata_tokenizer
+PASS  python import serve.server
+PASS  python dependencies
+  exe: /home/ps5/Strata/build-hip-gfx1013/strata
+  tokenizer: /data/models/qwen36-iq2m-tokenizer/tokenizer
+PASS  config JSON parses
+PASS  engine drop-in directory present
+PASS  engine binary absent (supplied separately)
+== sshd ==
+PASS  sshd -t
+PASS  ssh host key
+== units ==
+PASS  strata.service verifies
+
+RUNTIME VALIDATION: PASS

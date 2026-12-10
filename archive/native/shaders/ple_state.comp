@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: MIT
+// PLE gated state recurrence for one token. One workgroup per stream; each
+// workgroup reduces its hidden row in three passes (squared key/query, dot,
+// squared gate) with a single shared 64-lane array, then writes the output and
+// the normalized value into the history ring. The CPU PleState remains the
+// reference path.
+// binding0: inputs  [hidden(channels)][key(channels)][value(hidden)]
+// binding1: constants [key_norm(channels)][query_norm(channels)]
+//                     [conv_norm(channels)][conv(channels*kernel)]
+// binding2: history ring [history_length][channels] (read/write)
+// binding3: output [channels]
+#version 450
+layout(local_size_x = 64) in;
+layout(set=0,binding=0,std430) readonly buffer Inputs { float inputs[]; };
+layout(set=0,binding=1,std430) readonly buffer Constants { float constants[]; };
+layout(set=0,binding=2,std430) buffer History { float history[]; };
+layout(set=0,binding=3,std430) writeonly buffer Output { float output_row[]; };
+layout(push_constant,std430) uniform Params {
+    uint width, rows, tokens, type, row_bytes, byte_offset, mode, experts;
+    uint out_rows, out_row_offset;
+    float epsilon;
+} p;
+// width=hidden, rows=streams, tokens=kernel, type=ngram, experts=history_length,
+// mode=cursor.
+shared float reduce_values[64];
+
+float block_sum(float value) {
+    const uint lane = gl_LocalInvocationID.x;
+    reduce_values[lane] = value;
+    barrier();
+    for (uint step = 32u; step != 0u; step >>= 1) {
+        if (lane < step) reduce_values[lane] += reduce_values[lane + step];
+        barrier();
+    }
+    const float total = reduce_values[0];
+    barrier();
+    return total;
+}
+
+void main() {
+    const uint stream = gl_WorkGroupID.x;
+    if (stream >= p.rows) return;
+    const uint lane = gl_LocalInvocationID.x;
+    const uint dim = p.width;
+    const uint channels = dim * p.rows;
+    const uint base = stream * dim;
+    const uint key_offset = channels;
+    const uint value_offset = 2u * channels;
+    const uint query_norm_offset = channels;
+    const uint conv_norm_offset = 2u * channels;
+    const uint conv_offset = 3u * channels;
+
+    float ksq = 0.0, qsq = 0.0;
+    for (uint d = lane; d < dim; d += 64u) {
+        const float k = inputs[base + d];
+        const float q = inputs[key_offset + base + d];
+        ksq += k * k;
+        qsq += q * q;
+    }
+    ksq = block_sum(ksq);
+    qsq = block_sum(qsq);
+    const float ki = 1.0 / sqrt(ksq / float(dim) + p.epsilon);
+    const float qi = 1.0 / sqrt(qsq / float(dim) + p.epsilon);
+
+    float dot = 0.0;
+    for (uint d = lane; d < dim; d += 64u) {
+        const float k = inputs[base + d] * ki * constants[base + d];
+        const float q = inputs[key_offset + base + d] * qi * constants[query_norm_offset + base + d];
+        dot += k * q;
+    }
+    dot = block_sum(dot);
+    const float score = dot / sqrt(float(dim));
+    const float signed_root = score == 0.0 ? 0.0
+        : (score > 0.0 ? 1.0 : -1.0) * sqrt(max(1e-6, abs(score)));
+    const float gate = 1.0 / (1.0 + exp(-signed_root));
+
+    float square = 0.0;
+    for (uint d = lane; d < dim; d += 64u) {
+        const float gated = gate * inputs[value_offset + d];
+        square += gated * gated;
+    }
+    square = block_sum(square);
+    const float inv = 1.0 / sqrt(square / float(dim) + p.epsilon);
+
+    const uint history_length = p.experts;
+    for (uint d = lane; d < dim; d += 64u) {
+        const float gated = gate * inputs[value_offset + d];
+        const float normalized = gated * inv * constants[conv_norm_offset + base + d];
+        float conv = 0.0;
+        for (uint tap = 0u; tap < p.tokens; ++tap) {
+            const uint lag = (p.tokens - 1u - tap) * p.type;
+            float x = normalized;
+            if (lag != 0u) {
+                const uint row = (p.mode + history_length - lag) % history_length;
+                x = history[row * channels + base + d];
+            }
+            conv += x * constants[conv_offset + (base + d) * p.tokens + tap];
+        }
+        const float silu = conv / (1.0 + exp(-conv));
+        output_row[base + d] = inputs[base + d] + (gated + silu);
+        if (history_length != 0u) history[p.mode * channels + base + d] = normalized;
+    }
+}

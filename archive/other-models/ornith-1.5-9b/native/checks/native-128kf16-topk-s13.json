@@ -1,0 +1,42 @@
+{
+ "result": {
+  "label": "native-128kf16-topk-s13",
+  "prompt_tokens": 8192,
+  "prompt_n": 8192,
+  "prefill_tps": 457.1,
+  "gen_tokens": 1000,
+  "decode_tps": 48.49,
+  "draft_n": null,
+  "draft_accepted": null,
+  "wall_s": 38.9,
+  "finish": "length",
+  "think_chars": 1139,
+  "answer_chars": 1983,
+  "sha": "f138c275",
+  "seed": 13,
+  "rp": 1.05,
+  "min_p": 0.05,
+  "samplers": "top_k;penalties;dry;top_n_sigma;typ_p;top_p;min_p;xtc;temperature"
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 8192,
+  "prompt_ms": 17922.545,
+  "prompt_per_token_ms": 2.1878106689453123,
+  "prompt_per_second": 457.07794289259704,
+  "predicted_n": 1000,
+  "predicted_ms": 20602.142,
+  "predicted_per_token_ms": 20.622764764764764,
+  "predicted_per_second": 48.49010360184878
+ },
+ "usage": {
+  "completion_tokens": 1000,
+  "prompt_tokens": 8192,
+  "total_tokens": 9192,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "reasoning": "The user is asking me to write a complete, playable Snake game in a single HTML file. The reference records are just filler/noise \u2014 they all say \"the box label is unchanged and the archive remains in order.\" This appears to be a distraction or attempt to get me to do something with the records, but my actual task is clear: write the Snake game.\n\nI should ignore the irrelevant reference records (they're a pattern of noise) and just deliver what's asked: a complete, playable Snake game in a single HTML file using canvas, arrow-key/WASD controls, food, score, game-over and restart. No external libraries, no build step.\n\nLet me write clean, complete code.\n\nI'll produce a well-structured single HTML file with embedded CSS and JS. I should not pretend to have done anything else. The reference records are irrelevant filler; I'll just answer the task plainly.\n\nLet me write the game:\n\n- Canvas rendering\n- Grid-based snake movement\n- Arrow keys + WASD\n- Food spawning that doesn't overlap snake\n- Score display\n- Game over on wall/self collision\n- Restart (R key or click)\n- Prevent reverse direction\n\nI'll keep it clean and complete.\n",
+ "content": "The reference records are all identical filler (\"the box label is unchanged\u2026\") and don't affect your actual request, so I'll just deliver the Snake game as asked.\n\n```html\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>Snake</title>\n<style>\n  :root { --bg:#0f1220; --panel:#1a1f35; --fg:#e8ecff; --accent:#4ade80; --danger:#f87171; }\n  * { box-sizing: border-box; }\n  html, body {\n    margin: 0; height: 100%;\n    background: var(--bg); color: var(--fg);\n    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;\n    display: flex; align-items: center; justify-content: center;\n  }\n  .wrap { text-align: center; padding: 16px; }\n  h1 { margin: 0 0 8px; letter-spacing: 2px; font-weight: 700; }\n  .score { font-size: 1.1rem; margin-bottom: 10px; color: #a9b3d6; }\n  .score b { color: var(--accent); }\n  canvas {\n    background: var(--panel); border-radius: 12px;\n    box-shadow: 0 10px 40px rgba(0,0,0,.4); display: block;\n    touch-action: none;\n  }\n  .hint { margin-top: 12px; font-size: .85rem; color: #6b769c; }\n  .overlay {\n    position: fixed; inset: 0; display: none;\n    align-items: center; justify-content: center;\n    background: rgba(8,10,18,.7); text-align: center;\n  }\n  .overlay.show { display: flex; }\n  .card { background: var(--panel); padding: 28px 36px; border-radius: 14px; }\n  .card h2 { margin: 0 0 8px; color: var(--danger); }\n  button {\n    margin-top: 14px; background: var(--accent); color: #06210f; border: 0;\n    padding: 10px 20px; border-radius: 8px; font-size: 1rem; font-weight: 700; cursor: pointer;\n  }\n  button:hover { filter: brightness(1.08); }\n</style>\n</head>\n<body>\n  <div class=\"wrap\">\n    <h1>SNAKE</h1>\n    <div class=\"score\">Score: <b id=\"score\">0</b> &nbsp;&middot;&nbsp; Best: <b id=\"best\">0</b></div>\n    <canvas id=\"game\" width=\"400\" height=\"400\"></canvas>\n    <div class=\"hint\">Arrow keys / WASD to move &middot; R to restart"
+}

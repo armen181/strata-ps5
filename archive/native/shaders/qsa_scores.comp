@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: MIT
+// QSA block scoring. One workgroup per pooled block.
+// binding0: [block][index_dim] pooled keys
+// binding1: [index_head][index_dim] normalized index query
+// binding2: [block] FP32 block scores (the host-visible result)
+// binding3: [index_dim] first-key placeholder for the incomplete block
+#version 450
+layout(local_size_x = 64) in;
+layout(set=0,binding=0,std430) readonly buffer Pooled { float pooled[]; };
+layout(set=0,binding=1,std430) readonly buffer IndexQuery { float iq[]; };
+layout(set=0,binding=2,std430) writeonly buffer Scores { float scores[]; };
+layout(set=0,binding=3,std430) readonly buffer Spare { float spare[]; };
+layout(push_constant,std430) uniform Params {
+    uint width, rows, tokens, type, row_bytes, byte_offset, mode, experts;
+    uint out_rows, out_row_offset;
+    float epsilon;
+} p;
+shared float reduce_values[64];
+
+void main() {
+    const uint block = gl_WorkGroupID.x;
+    const uint lane = gl_LocalInvocationID.x;
+    const uint total = p.row_bytes;
+    if (block >= total) return;
+    const uint complete = p.type;
+    const uint dim = p.width;
+    float score = 0.0;
+    for (uint head = 0; head < p.rows; ++head) {
+        float dot = 0.0;
+        for (uint d = lane; d < dim; d += 64u) {
+            const float key = block < complete ? pooled[block * dim + d] : spare[d];
+            dot += key * iq[head * dim + d];
+        }
+        reduce_values[lane] = dot;
+        barrier();
+        for (uint step = 32u; step != 0u; step >>= 1) {
+            if (lane < step) reduce_values[lane] += reduce_values[lane + step];
+            barrier();
+        }
+        if (lane == 0) score += max(0.0, reduce_values[0]);
+        barrier();
+    }
+    if (lane == 0) {
+        if (block == complete && complete < total) score += 1e9;
+        scores[block] = score;
+    }
+}

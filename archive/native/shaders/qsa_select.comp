@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: MIT
+// QSA block-selection bitonic compare-exchange. One invocation per pair.
+// The host drives the stages (k = 2..N, j = k/2..1) and inserts a global
+// barrier between every dispatch. Each stage touches disjoint pairs, so the
+// keys are sorted in place without a ping-pong buffer.
+//
+// Keys are the raw bit patterns of the block scores and the block indices.
+// Non-negative finite floats have the same order as their (signed) bit
+// patterns, so the whole key stays two u32 values; no shader int64. Padding
+// entries carry -infinity (0xFF800000, a negative int) and index 0xFFFFFFFF,
+// which sort behind every real block.
+//
+// binding0: [N] block indices (also the host-visible result)
+// binding1: [N] score bits
+// binding2: reserved scratch
+// binding3: reserved
+#version 450
+layout(local_size_x = 64) in;
+layout(set=0,binding=0,std430) buffer Index { uint indices[]; };
+layout(set=0,binding=1,std430) buffer Score { uint scores[]; };
+layout(set=0,binding=2,std430) readonly buffer Scratch { uint scratch[]; };
+layout(set=0,binding=3,std430) readonly buffer Reserved { uint reserved[]; };
+layout(push_constant,std430) uniform Params {
+    uint width, rows, tokens, type, row_bytes, byte_offset, mode, experts;
+    uint out_rows, out_row_offset;
+    float epsilon;
+} p;
+// True when a ranks before b: score descending, block index ascending.
+bool before(uint a, uint b) {
+    // Bit-preserving reinterpretation, not a numeric uint->int conversion.
+    const int sa = floatBitsToInt(uintBitsToFloat(scores[a]));
+    const int sb = floatBitsToInt(uintBitsToFloat(scores[b]));
+    if (sa != sb) return sa > sb;
+    return indices[a] < indices[b];
+}
+
+void main() {
+    const uint pair = gl_GlobalInvocationID.x;
+    const uint j = p.mode;   // compare distance
+    const uint k = p.type;   // merged run length
+    const uint n = p.width;  // padded block count, power of two
+    if (pair >= (n >> 1u) || j == 0u || k < 2u) return;
+    const uint a = (pair / j) * (j << 1u) + (pair % j);
+    const uint b = a | j;
+    // The final k == N stage is descending, so the keys end up ordered
+    // (score descending, index ascending).
+    const bool descending = (a & k) == 0u;
+    const bool swap = descending ? before(b, a) : before(a, b);
+    if (swap) {
+        const uint ia = indices[a], ib = indices[b];
+        indices[a] = ib; indices[b] = ia;
+        const uint sa = scores[a], sb = scores[b];
+        scores[a] = sb; scores[b] = sa;
+    }
+}

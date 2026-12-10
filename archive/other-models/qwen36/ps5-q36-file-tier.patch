@@ -1,0 +1,169 @@
+diff --git a/src/kernels/cuda/iq_kernels.cu b/src/kernels/cuda/iq_kernels.cu
+index 8262f56..ad88733 100644
+--- a/src/kernels/cuda/iq_kernels.cu
++++ b/src/kernels/cuda/iq_kernels.cu
+@@ -845,11 +845,13 @@ STRATA_TQP_FMT(149)
+ #else
+ #define STRATA_GU_FMTS(X) X(16) X(17) X(18) X(21) X(22) X(23) X(29) X(42) X(12) X(13) X(6) X(2) X(3) X(8) X(40) X(144) X(145) X(147) X(148) X(149)
+ #endif
+-// Q5_K / Q6_K downs: Qwen3.6-35B-A3B (FF 512, whole 256-blocks per row); Flash-Next's FF 640 never selects them
++// Q5_K / Q6_K downs: Qwen3.6-35B-A3B (FF 512, whole 256-blocks per row); Flash-Next's FF 640 never selects them.
++// IQ3_XXS / IQ2_S downs: the UD-IQ2_M / UD-IQ2_XXS packs' down experts (their gate/up are IQ2_XXS/IQ2_S); without
++// these two instances the engine refuses those files at load.
+ #ifdef STRATA_Q6K_EXPERTS
+-#define STRATA_D_FMTS(X) X(20) X(23) X(42) X(7) X(6) X(2) X(3) X(8) X(13) X(14) X(40) X(144) X(146) X(147) X(148) X(149)
++#define STRATA_D_FMTS(X) X(18) X(20) X(22) X(23) X(42) X(7) X(6) X(2) X(3) X(8) X(13) X(14) X(40) X(144) X(146) X(147) X(148) X(149)
+ #else
+-#define STRATA_D_FMTS(X) X(20) X(23) X(42) X(7) X(6) X(2) X(3) X(8) X(13) X(40) X(144) X(146) X(147) X(148) X(149)
++#define STRATA_D_FMTS(X) X(18) X(20) X(22) X(23) X(42) X(7) X(6) X(2) X(3) X(8) X(13) X(40) X(144) X(146) X(147) X(148) X(149)
+ #endif
+ #define STRATA_MMVQ_FMTS(X) X(16) X(17) X(18) X(20) X(21) X(22) X(23) X(29) X(42) X(12) X(13) X(7) X(6) X(2) X(3) X(8) X(40) X(144) X(145) X(146) X(147) X(148) X(149)
+ template<> struct Fmt<40> { static constexpr int qk = 64, ipb = 2, step = 4;     // NVFP4: 2 calls of 32 values
+diff --git a/src/qwen35/q36_engine.cu b/src/qwen35/q36_engine.cu
+index 971be98..2009f52 100644
+--- a/src/qwen35/q36_engine.cu
++++ b/src/qwen35/q36_engine.cu
+@@ -40,6 +40,7 @@
+ #include <algorithm>
+ #include <cctype>
+ #include <atomic>
++#include <cerrno>
+ #include <chrono>
+ #include <cmath>
+ #include <condition_variable>
+@@ -58,6 +59,13 @@
+ #include <thread>
+ #include <tuple>
+ #include <type_traits>
++
++#ifndef _WIN32
++#include <fcntl.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <unistd.h>
++#endif
+ #include <vector>
+ 
+ namespace {
+@@ -1029,6 +1037,10 @@ bool load(const std::string& path, Model& m, std::string& err, bool want_mtp) {
+     // either way, so the hybrid mode's slot tables - and with them the greedy text - do not depend on --mtp
+     (void) want_mtp;
+     m.has_mtp = g.n_mtp_layers > 0;
++    if (m.has_mtp && std::getenv("STRATA_Q36_NO_MTP_LAYER") != nullptr) {
++        std::fprintf(stderr, "strata-q36: the MTP block is not loaded (STRATA_Q36_NO_MTP_LAYER): no --mtp drafts\n");
++        m.has_mtp = false;
++    }
+     for (int64_t l = 0; l < g.n_layers + (m.has_mtp ? 1 : 0); ++l) {
+         const bool is_mtp = l == g.n_layers;
+         Layer& y = is_mtp ? m.mtp : m.layers[(size_t) l];
+@@ -2921,13 +2933,56 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
+             return false;
+         }
+     }
+-    // host memory: every expert, pinned where the driver allows it (the prompt's stream and the slot copies)
++    // host memory: every expert, pinned where the driver allows it (the prompt's stream and the slot copies).
++    // STRATA_Q36_EXPERTS_FILE maps the same blobs from a file instead: the kernel can then give the cold experts'
++    // pages back under memory pressure (the low-RAM tier), and a second run skips the copy from the GGUF.
+     size_t host = 0;
+     for (Layer* L : all)
+         if (!mtp_only || L == &m.mtp) host += L->stride * (size_t) ne + kMmqTail;
+     uint8_t* arena = nullptr;
+-    bool pinned = cudaHostAlloc((void**) &arena, host, cudaHostAllocDefault) == cudaSuccess;
+-    if (!pinned) {
++    bool mapped_experts = false, build_experts = false;
++#ifndef _WIN32
++    int experts_fd = -1;
++    const char* experts_file = std::getenv("STRATA_Q36_EXPERTS_FILE");
++    if (experts_file != nullptr && experts_file[0] != '\0') {
++        experts_fd = ::open(experts_file, O_RDWR | O_CREAT, 0644);
++        if (experts_fd >= 0) {
++            struct stat st {};
++            build_experts = ::fstat(experts_fd, &st) != 0 || (uint64_t) st.st_size != (uint64_t) host ||
++                            std::getenv("STRATA_Q36_EXPERTS_REBUILD") != nullptr;
++            if (build_experts && ::ftruncate(experts_fd, (off_t) host) != 0) {
++                std::fprintf(stderr, "strata-q36: cannot size the experts file %s: %s\n", experts_file,
++                             std::strerror(errno));
++                ::close(experts_fd);
++                experts_fd = -1;
++            } else {
++                void* p = ::mmap(nullptr, host, PROT_READ, MAP_SHARED, experts_fd, 0);
++                if (p == MAP_FAILED) {
++                    std::fprintf(stderr, "strata-q36: cannot map the experts file %s: %s\n", experts_file,
++                                 std::strerror(errno));
++                    ::close(experts_fd);
++                    experts_fd = -1;
++                } else {
++                    arena = (uint8_t*) p;
++                    mapped_experts = true;
++                    (void) ::madvise(p, host, MADV_RANDOM);
++                    (void) ::posix_fadvise(experts_fd, 0, 0, POSIX_FADV_RANDOM);
++                    std::fprintf(stderr, "strata-q36: experts mapped from %s (%.2f GiB%s)\n", experts_file,
++                                 (double) host / (1 << 30), build_experts ? ", building it from the GGUF" : "");
++                }
++            }
++        } else {
++            std::fprintf(stderr, "strata-q36: cannot open the experts file %s: %s (falling back to RAM)\n",
++                         experts_file, std::strerror(errno));
++        }
++    }
++#endif
++    const bool pageable = std::getenv("STRATA_Q36_PAGEABLE") != nullptr;
++    bool pinned = !mapped_experts && !pageable &&
++                  cudaHostAlloc((void**) &arena, host, cudaHostAllocDefault) == cudaSuccess;
++    if (!mapped_experts && pageable)
++        std::fprintf(stderr, "strata-q36: the experts' host arena is pageable (STRATA_Q36_PAGEABLE)\n");
++    if (!mapped_experts && !pinned) {
+         (void) cudaGetLastError();
+         arena = (uint8_t*) std::malloc(host);
+         if (!arena) {
+@@ -2950,10 +3005,28 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
+             L.n_slots = (int) ne;
+             continue;
+         }
+-        L.hblobs = arena + off;
++        const size_t base = off;
++        L.hblobs = arena + base;
+         off += L.stride * (size_t) ne + kMmqTail;
+-        std::memset(L.hblobs, 0, L.stride * (size_t) ne + kMmqTail);
+-        for (int64_t e = 0; e < ne; ++e) expert_blob(L, e, L.hblobs + (size_t) e * L.stride);
++#ifndef _WIN32
++        if (build_experts) {
++            std::vector<uint8_t> blob((size_t) L.stride, 0);
++            for (int64_t e = 0; e < ne; ++e) {
++                expert_blob(L, e, blob.data());
++                const ssize_t w = ::pwrite(experts_fd, blob.data(), (size_t) L.stride,
++                                           (off_t) (base + (size_t) e * L.stride));
++                if (w != (ssize_t) L.stride) {
++                    err = "writing the experts file failed: " + std::string(std::strerror(errno));
++                    return false;
++                }
++            }
++        } else if (!mapped_experts) {
++#else
++        if (!mapped_experts) {
++#endif
++            std::memset(L.hblobs, 0, L.stride * (size_t) ne + kMmqTail);
++            for (int64_t e = 0; e < ne; ++e) expert_blob(L, e, L.hblobs + (size_t) e * L.stride);
++        }
+         L.n_slots = S;
+         if (S > 0) {
+             CK(cudaMalloc(&L.blobs, L.stride * (size_t) S + kMmqTail));
+@@ -2976,6 +3049,18 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
+             return false;
+         }
+     }
++#ifndef _WIN32
++    if (experts_fd >= 0) {
++        if (build_experts) {
++            if (::fsync(experts_fd) != 0)
++                std::fprintf(stderr, "strata-q36: the experts file's fsync failed: %s\n", std::strerror(errno));
++            else
++                std::fprintf(stderr, "strata-q36: experts file written (%.2f GiB); the next run maps it without the copy\n",
++                             (double) host / (1 << 30));
++        }
++        ::close(experts_fd);
++    }
++#endif
+     const size_t T = (size_t) E.tmax, N = (size_t) g.n_embd, Kp = (size_t) m.top_k;
+     CK(cudaHostAlloc((void**) &E.h_h, T * N * 4, cudaHostAllocDefault));
+     CK(cudaHostAlloc((void**) &E.cpu_out, T * Kp * N * 4, cudaHostAllocDefault));

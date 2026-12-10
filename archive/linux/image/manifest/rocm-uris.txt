@@ -1,0 +1,15 @@
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/c/comgr/comgr_3.0.0.70204-93%7e24.04_amd64.deb
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/h/hip-runtime-amd/hip-runtime-amd_7.2.53211.70204-93%7e24.04_amd64.deb
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/h/hipblas/hipblas_3.2.0.70204-93%7e24.04_amd64.deb
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/h/hipblaslt/hipblaslt_1.2.2.70204-93%7e24.04_amd64.deb
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/h/hsa-rocr/hsa-rocr_1.18.0.70204-93%7e24.04_amd64.deb
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/o/openmp-extras-runtime/openmp-extras-runtime_20.70.0.70204-93%7e24.04_amd64.deb
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/r/rocblas/rocblas_5.2.0.70204-93%7e24.04_amd64.deb
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/r/rocm-core/rocm-core_7.2.4.70204-93%7e24.04_amd64.deb
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/r/rocm-device-libs/rocm-device-libs_1.0.0.70204-93%7e24.04_amd64.deb
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/r/rocm-hip-runtime/rocm-hip-runtime_7.2.4.70204-93%7e24.04_amd64.deb
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/r/rocm-language-runtime/rocm-language-runtime_7.2.4.70204-93%7e24.04_amd64.deb
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/r/rocminfo/rocminfo_1.0.0.70204-93%7e24.04_amd64.deb
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/r/rocprofiler-register/rocprofiler-register_0.6.0.70204-93%7e24.04_amd64.deb
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/r/rocsolver/rocsolver_3.32.0.70204-93%7e24.04_amd64.deb
+https://repo.radeon.com/rocm/apt/7.2.4/pool/main/r/roctracer/roctracer_4.1.70204.70204-93%7e24.04_amd64.deb

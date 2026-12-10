@@ -1,0 +1,32 @@
+=== ldd ===
+	linux-vdso.so.1 (0x00007f265c919000)
+	/opt/rocm/lib/librocroller.so.1 (0x00007f265a800000)
+	libhipblas.so.3 => /opt/rocm/lib/libhipblas.so.3 (0x00007f265a724000)
+	librocblas.so.5 => /home/ps5/opt/rocblas-gfx1013/lib/librocblas.so.5 (0x00007f2658c00000)
+	libhipblaslt.so.1 => /opt/rocm/lib/libhipblaslt.so.1 (0x00007f2658600000)
+	libamdhip64.so.7 => /opt/rocm/lib/libamdhip64.so.7 (0x00007f2656c00000)
+	libm.so.6 => /usr/lib/x86_64-linux-gnu/libm.so.6 (0x00007f265a5fe000)
+	libstdc++.so.6 => /usr/lib/x86_64-linux-gnu/libstdc++.so.6 (0x00007f2656800000)
+	libgcc_s.so.1 => /usr/lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007f265c8d5000)
+	libc.so.6 => /usr/lib/x86_64-linux-gnu/libc.so.6 (0x00007f2656400000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007f265c91b000)
+	libamd_comgr.so.3 => /opt/rocm/lib/libamd_comgr.so.3 (0x00007f264ca00000)
+	librocsolver.so.0 => /opt/rocm/lib/librocsolver.so.0 (0x00007f2618e00000)
+	libroctx64.so.4 => /opt/rocm/lib/libroctx64.so.4 (0x00007f265c8ce000)
+	librocprofiler-register.so.0 => /opt/rocm/lib/librocprofiler-register.so.0 (0x00007f265a56f000)
+	libhsa-runtime64.so.1 => /opt/rocm/lib/libhsa-runtime64.so.1 (0x00007f2618800000)
+	libz.so.1 => /usr/lib/x86_64-linux-gnu/libz.so.1 (0x00007f265c8b0000)
+	libzstd.so.1 => /usr/lib/x86_64-linux-gnu/libzstd.so.1 (0x00007f2656b3d000)
+	libelf.so.1 => /usr/lib/x86_64-linux-gnu/libelf.so.1 (0x00007f265c88d000)
+	libdrm.so.2 => /usr/lib/x86_64-linux-gnu/libdrm.so.2 (0x00007f265c876000)
+	libdrm_amdgpu.so.1 => /usr/lib/x86_64-linux-gnu/libdrm_amdgpu.so.1 (0x00007f265c869000)
+	libnuma.so.1 => /usr/lib/x86_64-linux-gnu/libnuma.so.1 (0x00007f265c85b000)
+=== version ===
+strata 0.1.55
+rc=0
+=== config env run (no model) ===
+strata generate --pack DIR --tokens "1,2,3" [options]
+
+  --pack DIR           the pack directory (default pack/full)
+  --tokens LIST        the prompt as comma-separated token IDS (required)
+  --tokens-file PATH   pretokenized prompt, commas or whitespace (alternative to --tokens)

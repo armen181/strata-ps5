@@ -1,0 +1,22 @@
+# Installed by linux/ssd-os/build-ssd.sh; see docs/07-service.md of the strata-ps5 repository.
+[Unit]
+Description=Qwen4-35B-A3B LLM server (Strata; config: QWEN4_CONFIG, default /data/build/q4/ps5/q4-default.json; port 8095, open on the LAN)
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/data
+ConditionPathExists=/data/build/q4/ps5/q4serve.sh
+
+[Service]
+# q4serve.sh start backgrounds the server with nohup, waits until /health answers and exits; the server stays
+# in this unit's cgroup and its pid file tells systemd which process is the main one.
+Type=forking
+User=ps5
+PIDFile=/data/build/q4/server/server.pid
+ExecStart=/usr/local/sbin/qwen4-start
+ExecStop=/data/build/q4/ps5/q4serve.sh stop
+TimeoutStartSec=300
+TimeoutStopSec=90
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

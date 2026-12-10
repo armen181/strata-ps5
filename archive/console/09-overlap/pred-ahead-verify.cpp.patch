@@ -1,0 +1,121 @@
+--- a/r3/ecap-rank-build/verify.cpp
++++ b/r4/ecap-rank-build/verify.cpp
+@@ -619,7 +619,7 @@
+ // arithmetic is written, so the tokens are those of the same run without it.  One verifier owns it: the PS5 serve
+ // path has one stage and no pipelined windows.
+ struct Ps5Pred {
+-    const void* owner = nullptr;
++    std::atomic<const void*> owner{nullptr};        // atomic: STRATA_PS5_PRED_AHEAD's thread reads it
+     int mode = 0;                                   // variants recorded: 1 or 2
+     int64_t n_layers = 0, max_t = 0, slot_n = 0;    // slot_n = max_t * k entries
+     float *R = nullptr, *xn = nullptr, *bo = nullptr, *mixed = nullptr, *lo = nullptr, *rs = nullptr, *inj = nullptr,
+@@ -630,6 +630,12 @@
+     uint32_t *h_seq = nullptr, *m_seq = nullptr;    // mapped, word 16 * variant
+     int64_t step = -1, lb = 0;                      // the serving thread's current step (run), for ps5_pred_view
+     int G = 1;
++    // STRATA_PS5_PRED_AHEAD: the current window's shape for the prefetch thread, written before each launch, and the
++    // verifier's flag B word (STRATA_PS5_PRED_AHEAD_ISSUE=afterB)
++    std::atomic<uint64_t> win_gen{0};
++    std::atomic<int> win_G{1}, win_T{0};
++    std::atomic<int64_t> win_lb{0};
++    const uint32_t* h_flagB = nullptr;
+     size_t slot(int variant, int64_t layer, int grp) const {
+         return (((size_t) variant * (size_t) n_layers + (size_t) layer) * 2 + (size_t) grp) * (size_t) slot_n;
+     }
+@@ -658,6 +664,51 @@
+     return true;
+ }
+ 
++// STRATA_PS5_PRED_AHEAD (expert_source.cpp, the prefetch thread): whether this verifier records the prediction, the
++// current window's number, flag B (the host's "this step's reads have landed" word), and the newest prediction.
++bool ps5_pred_available(const void* verifier) {
++    const Ps5Pred& P = g_ps5_pred;
++    return verifier != nullptr && P.owner.load(std::memory_order_acquire) == verifier && P.mode >= 1;
++}
++uint64_t ps5_pred_window(const void* verifier) {
++    const Ps5Pred& P = g_ps5_pred;
++    if (verifier == nullptr || P.owner.load(std::memory_order_acquire) != verifier) return 0;
++    return P.win_gen.load(std::memory_order_acquire);
++}
++uint32_t ps5_pred_flag_b(const void* verifier) {
++    const Ps5Pred& P = g_ps5_pred;
++    if (verifier == nullptr || P.owner.load(std::memory_order_acquire) != verifier || P.h_flagB == nullptr) return UINT32_MAX;
++    return *(const volatile uint32_t*) P.h_flagB;
++}
++// The newest variant-0 prediction published in this window, if newer than (*gen, *seq): it is for `layer`, one token
++// group of n_tok rows (ids and weights, n_tok x 10 in rank order).  *seq becomes the ring of the publishing step.
++// False: nothing new, the last layer, or a window boundary in between (then ask again).
++bool ps5_pred_newest(const void* verifier, uint64_t* gen, uint32_t* seq, int64_t* layer, int* n_tok,
++                     const int32_t** ids, const float** weights) {
++    const Ps5Pred& P = g_ps5_pred;
++    if (verifier == nullptr || P.owner.load(std::memory_order_acquire) != verifier || P.mode < 1) return false;
++    const uint64_t g0 = P.win_gen.load(std::memory_order_acquire);
++    const uint32_t s = *(const volatile uint32_t*) P.h_seq;
++    std::atomic_thread_fence(std::memory_order_acquire);
++    strata_load_fence();
++    const int G = P.win_G.load(std::memory_order_relaxed), T = P.win_T.load(std::memory_order_relaxed);
++    const int64_t lb = P.win_lb.load(std::memory_order_relaxed);
++    if (P.win_gen.load(std::memory_order_acquire) != g0) return false;
++    if (g0 == *gen && s <= *seq) return false;
++    *gen = g0;
++    *seq = s;
++    if (s == 0 || G < 1 || G > 2 || T < 1 || (int64_t) T > P.max_t) return false;
++    const int64_t l = lb + (int64_t) (s - 1) / G;   // the layer whose post() published it
++    const int grp = (int) ((s - 1) % (uint32_t) G);
++    if (l + 1 >= P.n_layers) return false;
++    *layer = l + 1;
++    *n_tok = G == 2 ? (grp == 0 ? (T + 1) / 2 : T - (T + 1) / 2) : T;
++    const size_t at = P.slot(0, l + 1, grp);
++    *ids = P.h_ids + at;
++    *weights = P.h_w + at;
++    return true;
++}
++
+ bool Verifier::release_gpu_waits(int timeout_ms) {
+     released_.store(true);
+     trace_ev("RELEASE", -1, -1, timeout_ms);
+@@ -1235,8 +1286,11 @@
+         std::fprintf(stderr, "strata verify trace (#649): on\n");
+ #endif
+     }
+-    if (const char* pdv = std::getenv("STRATA_PS5_PRED_DIAG");
+-        pdv != nullptr && std::atoi(pdv) > 0 && g_ps5_pred.owner == nullptr && lb_ == 0 && le_ == g.n_layers) {
++    const char* pdv = std::getenv("STRATA_PS5_PRED_DIAG");
++    const char* pav = std::getenv("STRATA_PS5_PRED_AHEAD");   // STRATA_PS5_PRED_AHEAD reads variant 0 ahead
++    const bool pd_diag = pdv != nullptr && std::atoi(pdv) > 0, pd_ahead = pav != nullptr && std::atoi(pav) > 0;
++    const int pd_mode = std::min(2, std::max(pd_diag ? std::atoi(pdv) : 0, pd_ahead ? 1 : 0));
++    if (pd_mode > 0 && g_ps5_pred.owner == nullptr && lb_ == 0 && le_ == g.n_layers) {
+         Ps5Pred& P = g_ps5_pred;
+         const uint64_t NEX = (uint64_t) g.n_expert, LRX = (uint64_t) g.hc_lr;
+         // device scratch: R and xn (T x hc x n_embd), bo and mixed (T x n_embd), lo, rs, inject, logits, weights, ids
+@@ -1266,11 +1320,13 @@
+         P.h_w = (float*) ((int32_t*) hm + slots); P.m_w = (float*) ((int32_t*) dm + slots);
+         P.h_seq = (uint32_t*) ((int32_t*) hm + 2 * slots); P.m_seq = (uint32_t*) ((int32_t*) dm + 2 * slots);
+         P.n_layers = g.n_layers; P.max_t = (int64_t) T; P.slot_n = (int64_t) fK;
+-        P.mode = std::min(2, std::atoi(pdv));
++        P.mode = pd_mode;
++        P.h_flagB = h_flagB_;
+         P.owner = this;
+-        std::fprintf(stderr, "strata: STRATA_PS5_PRED_DIAG=%d: the next layer's routing is predicted from the partial "
+-                             "residual (after the cached experts%s) and scored by the host; no reads, outputs unchanged\n",
+-                     P.mode, P.mode >= 2 ? ", and from the full residual after the combine" : "");
++        std::fprintf(stderr, "strata: the window graph predicts the next layer's routing from the partial residual (after "
++                             "the cached experts%s)%s%s\n", P.mode >= 2 ? ", and from the full residual after the combine" : "",
++                     pd_diag ? "; STRATA_PS5_PRED_DIAG scores it (no reads)" : "",
++                     pd_ahead ? "; STRATA_PS5_PRED_AHEAD reads its experts ahead" : "");
+     }
+     prof_on_ = std::getenv("STRATA_VERIFY_PROFILE") != nullptr;
+     if (const char* rs = std::getenv("STRATA_ROUTE_STATS"); rs != nullptr && rs[0] == '1') {
+@@ -3313,6 +3369,12 @@
+         *(volatile uint32_t*) g_ps5_pred.h_seq = 0;
+         *(volatile uint32_t*) (g_ps5_pred.h_seq + 16) = 0;
+         g_ps5_pred.step = -1;
++        // STRATA_PS5_PRED_AHEAD: this window's shape, then its number (the prefetch thread reads them after it)
++        g_ps5_pred.win_T.store(T, std::memory_order_relaxed);
++        g_ps5_pred.win_G.store(groups_[T] > 0 ? groups_[T] : 1, std::memory_order_relaxed);
++        g_ps5_pred.win_lb.store((int64_t) lb_, std::memory_order_relaxed);
++        std::atomic_thread_fence(std::memory_order_seq_cst);
++        g_ps5_pred.win_gen.fetch_add(1, std::memory_order_release);
+     }
+     // the overlapped split: the next stage's graph is launched after this, and must see THIS window's raise
+     if (hflag_out_h_ != nullptr) *(volatile uint32_t*) hflag_out_h_ = 0;

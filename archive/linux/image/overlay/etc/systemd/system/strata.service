@@ -1,0 +1,41 @@
+[Unit]
+Description=Strata LLM server (Qwen3.6-35B-A3B IQ2_M, HIP/gfx1013)
+Documentation=file:/home/ps5/README.md
+After=network-online.target data.mount
+Wants=network-online.target
+RequiresMountsFor=/data
+# The engine and model are deliberately not part of the OS image.  When they
+# are absent the unit is skipped rather than failed, so a fresh image boots
+# cleanly and the same unit starts working after the files are copied in.
+ConditionPathExists=/home/ps5/Strata/build-hip-gfx1013/strata
+ConditionPathExists=/data/models/Qwen3.6-35B-A3B-UD-IQ2_M.gguf
+ConditionPathExists=/data/models/Qwen3.6-35B-A3B-UD-IQ2_M.experts.bin
+ConditionPathExists=/data/models/qwen36-iq2m-tokenizer/tokenizer
+
+[Service]
+Type=simple
+User=ps5
+Group=ps5
+SupplementaryGroups=render video
+WorkingDirectory=/home/ps5/Strata
+EnvironmentFile=-/etc/strata/strata.env
+ExecStart=/usr/bin/python3 -m serve.server --engine strata --config /etc/strata/q36-iq2m-server.json --host 127.0.0.1 --port 8081
+
+# One resident model, no restart loop after an OOM.  MemoryMax is a planning
+# bound for the measured Qwen3.6 configuration, not a benchmark result: the
+# engine's resident RSS plus its file-backed expert page cache must fit below
+# it, with the rest of the 14.1 GiB pool left to the host and SSH.
+Restart=no
+OOMPolicy=stop
+MemoryAccounting=yes
+MemoryHigh=10G
+MemoryMax=12G
+MemorySwapMax=0
+OOMScoreAdjust=200
+TasksMax=64
+TimeoutStopSec=30
+KillMode=mixed
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

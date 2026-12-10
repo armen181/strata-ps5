@@ -1,0 +1,10 @@
+Source image: ~/Downloads/ps5-ubuntu2604-current.img.xz
+SHA-256: 06abb74e5f79a9544b90885ed424e2f59a1e1023af6575bc1c217a12e4590932
+Size: 2,044,929,156 bytes
+Uncompressed size: 12,582,912,000 bytes
+GPT: p1 root LBA 1024000..24573951, p2 ESP LBA 2048..1023999
+ESP SHA-256: f73f081b1a88b99201fc0cbb3b82f4ea8025a2e95dea152bf9892d9a467dbadf
+Root partition SHA-256: 060643141449f56b2e6909470ac18ce12019f13907bbb51e0d3f8c5604308f29
+Verified by streaming the .xz in Python and comparing both partition ranges
+with the extracted files. The local ps5-root.ext4 has 512 KiB of extra
+trailing space; its first 12,057,575,424 bytes match the partition exactly.

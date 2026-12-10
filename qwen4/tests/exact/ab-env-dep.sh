@@ -1,0 +1,5 @@
+# Base environment and arguments of dec.sh (the deployed config of 9 Dec 2026, q4_0 K/V); exact-check.sh adds the
+# int8 default's switches and arguments on top. Sourced from /data/models/qwen4-35b-a3b-gsq-rco.
+export ROCBLAS_LIBRARY_PATH=/home/ps5/opt/rocblas-gfx1013/lib/rocblas/library HSA_ENABLE_SDMA=0 GPU_MAX_HW_QUEUES=1 STRATA_RESIDENT_HEADROOM_GIB=1 STRATA_UMA_RESERVE_GIB=1 STRATA_PS5_STAGE_PCIE=1 STRATA_STAGE_PIN=1 STRATA_PIN_RESERVE_GIB=1 STRATA_PS5_STAGE_NC=1 STRATA_PS5_KV_GROW_RESIDENT=1 STRATA_PREFILL_LAYER_MAJOR=1 STRATA_LM_HIP=1 STRATA_PREFILL_LM_TOKENS=8192 STRATA_PS5_EMBED_STAGED=1 STRATA_PS5_GEMM=1 STRATA_PS5_EXPERT_BATCH=8 STRATA_PS5_POOLED_ELASTIC=1 STRATA_SPEC_COST=1 STRATA_PS5_DIRECT_DST=1 STRATA_PS5_MAP_GUARD=1 STRATA_ATTN_PRE75=1
+export PACK=pack-iq3xxs-eb PROFILE=profile-strp-perbyte.bin
+ARGS=(--mtp /data/models/qwen4-35b-a3b-gsq-rco/mtp-rt-en-q2k-d7 --spec 3 --prefill 4096 --expert-cache 3000 --resident-budget-gib 3.8 --deterministic --pcie-frac 1 --pcie-mode direct --max-context 262144 --kv q4_0 --prompt-cache 2 --conversation-cache-mib 0 --kv-grow)

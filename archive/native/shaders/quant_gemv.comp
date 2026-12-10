@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: MIT
+// Short multi-token matrix product for the formats the model stores its dense
+// and expert weights in: BF16 (30), IQ4_XS (23), IQ2_S (22), IQ2_XXS (16),
+// Q2_0 (42), and for IQ3_S models also IQ3_S (21), IQ3_XXS (18), IQ4_NL (20),
+// Q4_K (12), Q5_K (13) and Q6_K (14).
+//
+// Same buffers and push constants as quant_rows. A workgroup of 64 lanes
+// computes (1 << p.mode) rows. The difference from quant_rows is that the
+// weight group is decoded ONCE for up to 8 tokens: each lane keeps one
+// accumulator per token and the decoded weight is multiplied into every token.
+// That is what makes a 2..8-row verify window cost one weight read instead of
+// one per row. A one-token call is the original quant_gemv contract.
+//
+// Output layout matches quant_rows: token-major with `out_rows` as the
+// per-token stride (0 means `rows`), plus `out_row_offset`.
+#version 450
+layout(local_size_x = 64) in;
+layout(set=0,binding=0,std430) readonly buffer Weights { uint w[]; };
+layout(set=0,binding=1,std430) readonly buffer Input { float x[]; };
+layout(set=0,binding=2,std430) writeonly buffer Output { float y[]; };
+layout(set=0,binding=3,std430) readonly buffer Grid { uvec2 grid[]; };
+layout(push_constant,std430) uniform Params {
+    uint width, rows, tokens, type, row_bytes, byte_offset, mode, experts;
+    uint out_rows, out_row_offset;
+    float epsilon;
+    // Group mode (group > 0, one token): workgroup row y is expert e of the group,
+    // its weights start at offsets[e] in buffer 0, its input at x[e * x_stride]
+    // (0 = all experts share one input) and its output at y[e * rows].
+    uint group, x_stride;
+    uint offsets[16];
+} p;
+uint g_xoff = 0u;
+
+const uint kMaxTokens = 8u;
+shared float sums[64u * kMaxTokens];
+const float KV[16] = float[16](-127.0,-104.0,-83.0,-65.0,-49.0,-35.0,-22.0,-10.0,1.0,13.0,25.0,38.0,53.0,69.0,89.0,113.0);
+
+// Byte-addressed reads for the formats whose blocks are not word aligned.
+uint byte_at(uint at) { return (w[at >> 2] >> (8u * (at & 3u))) & 255u; }
+uint half_bits(uint at) { return byte_at(at) | (byte_at(at + 1u) << 8); }
+float half_at(uint at) { return unpackHalf2x16(half_bits(at)).x; }
+uint word_at(uint at) { return byte_at(at) | (byte_at(at+1u) << 8) | (byte_at(at+2u) << 16) | (byte_at(at+3u) << 24); }
+
+// One weight at column `xi`, multiplied into every token's accumulator. Tokens
+// are token-major in x, so a token's element is at xi + t * width.
+void acc_add(inout float acc[kMaxTokens], uint nt, uint xi, float weight) {
+    for (uint t = 0u; t < nt; ++t) acc[t] += weight * x[g_xoff + xi + t * p.width];
+}
+
+// Eight grid magnitudes times eight inputs with a sign mask, scaled by `db`,
+// for every token.
+void group8(uvec2 code, uint signs, uint xi, float db, uint nt, inout float acc[kMaxTokens]) {
+    for (uint k = 0u; k < 8u; ++k) {
+        const float m = float(((k < 4u ? code.x : code.y) >> (8u * (k & 3u))) & 255u);
+        acc_add(acc, nt, xi + k, db * (((signs >> k) & 1u) != 0u ? -m : m));
+    }
+}
+
+void main() {
+    const uint lane = gl_LocalInvocationID.x;
+    const uint nt = min(p.tokens, kMaxTokens);
+    const uint per_group = 1u << p.mode;      // rows per workgroup
+    const uint lanes = 64u / per_group;       // lanes per row
+    const uint slot = lane / lanes, l = lane % lanes;
+    const uint row = gl_WorkGroupID.x * per_group + slot;
+    float acc[kMaxTokens];
+    for (uint t = 0u; t < kMaxTokens; ++t) acc[t] = 0.0;
+    const uint expert = gl_WorkGroupID.y;
+    const uint weight_start = p.group != 0u ? p.offsets[expert] : p.byte_offset;
+    g_xoff = p.group != 0u ? expert * p.x_stride : 0u;
+    if (row < p.rows) {
+        const uint base = (weight_start + row * p.row_bytes) >> 2;   // word index; rows are 4-byte aligned
+        const uint byte_base = weight_start + row * p.row_bytes;
+        if (p.type == 22u) {                       // IQ2_S: 256 values / 82 bytes, groups of 8
+            for (uint g = l; g < (p.width >> 3); g += lanes) {
+                const uint at = byte_base + (g >> 5) * 82u, j = g & 31u;
+                const uint code = byte_at(at + 2u + j) | (((byte_at(at + 66u + j / 4u) >> (2u * (j & 3u))) & 3u) << 8);
+                const uint scale = (byte_at(at + 74u + j / 4u) >> (4u * ((j / 2u) & 1u))) & 15u;
+                const float db = half_at(at) * 0.125 * float(2u * scale + 1u);
+                group8(grid[768u + code], byte_at(at + 34u + j), g * 8u, db, nt, acc);
+            }
+        } else if (p.type == 16u) {                // IQ2_XXS: 256 values / 66 bytes, groups of 8
+            for (uint g = l; g < (p.width >> 3); g += lanes) {
+                const uint at = byte_base + (g >> 5) * 66u, j = g & 31u;
+                const uint q = at + 2u + (j / 4u) * 8u;
+                const uint packed = word_at(q + 4u);
+                uint signs = (packed >> (7u * (j & 3u))) & 127u;
+                signs |= (uint(bitCount(signs)) & 1u) << 7;
+                const float db = half_at(at) * 0.125 * float(2u * (packed >> 28) + 1u);
+                group8(grid[512u + byte_at(q + (j & 3u))], signs, g * 8u, db, nt, acc);
+            }
+        } else if (p.type == 42u) {                // Q2_0: 64 values / 18 bytes, d * (code - 1)
+            for (uint b = l; b < (p.width >> 6); b += lanes) {
+                const uint at = byte_base + b * 18u;
+                const float d = half_at(at);
+                for (uint i = 0u; i < 16u; ++i) {
+                    const uint byte = byte_at(at + 2u + i);
+                    const uint xi = b * 64u + i * 4u;
+                    acc_add(acc, nt, xi + 0u, d * float(int(byte & 3u) - 1));
+                    acc_add(acc, nt, xi + 1u, d * float(int((byte >> 2) & 3u) - 1));
+                    acc_add(acc, nt, xi + 2u, d * float(int((byte >> 4) & 3u) - 1));
+                    acc_add(acc, nt, xi + 3u, d * float(int(byte >> 6) - 1));
+                }
+            }
+        } else if (p.type == 30u) {                // BF16: two weights per word
+            const uint words = p.width >> 1;
+            for (uint i = l; i < words; i += lanes) {
+                const uint u = w[base + i];
+                acc_add(acc, nt, 2u * i, uintBitsToFloat(u << 16));
+                acc_add(acc, nt, 2u * i + 1u, uintBitsToFloat(u & 0xffff0000u));
+            }
+        } else if (p.type == 21u) {                // IQ3_S: 256 values / 110 bytes, groups of 8
+            for (uint g = l; g < (p.width >> 3); g += lanes) {
+                const uint at = byte_base + (g >> 5) * 110u, j = g & 31u;
+                const uint qh = byte_at(at + 66u + j / 4u);
+                const uint c0 = byte_at(at + 2u + 2u * j) | (((qh >> ((2u * j) & 7u)) & 1u) << 8);
+                const uint c1 = byte_at(at + 3u + 2u * j) | (((qh >> ((2u * j + 1u) & 7u)) & 1u) << 8);
+                const uvec2 p0 = grid[3840u + c0 / 2u], p1 = grid[3840u + c1 / 2u];
+                const uvec2 code = uvec2((c0 & 1u) != 0u ? p0.y : p0.x, (c1 & 1u) != 0u ? p1.y : p1.x);
+                const uint scale = (byte_at(at + 106u + j / 8u) >> (4u * ((j / 4u) & 1u))) & 15u;
+                group8(code, byte_at(at + 74u + j), g * 8u, half_at(at) * float(2u * scale + 1u), nt, acc);
+            }
+        } else if (p.type == 18u) {                // IQ3_XXS: 256 values / 98 bytes, groups of 8
+            for (uint g = l; g < (p.width >> 3); g += lanes) {
+                const uint at = byte_base + (g >> 5) * 98u, j = g & 31u;
+                const uint c0 = byte_at(at + 2u + 2u * j), c1 = byte_at(at + 3u + 2u * j);
+                const uvec2 p0 = grid[4096u + c0 / 2u], p1 = grid[4096u + c1 / 2u];
+                const uvec2 code = uvec2((c0 & 1u) != 0u ? p0.y : p0.x, (c1 & 1u) != 0u ? p1.y : p1.x);
+                const uint packed = word_at(at + 66u + 4u * (j / 4u));
+                uint signs = (packed >> (7u * (j & 3u))) & 127u;
+                signs |= (uint(bitCount(signs)) & 1u) << 7;
+                group8(code, signs, g * 8u, half_at(at) * 0.25 * float(2u * (packed >> 28) + 1u), nt, acc);
+            }
+        } else if (p.type == 20u) {                // IQ4_NL: 32 values / 18 bytes
+            for (uint b = l; b < (p.width >> 5); b += lanes) {
+                const uint at = byte_base + b * 18u;
+                const float d = half_at(at);
+                const uint xi = b * 32u;
+                for (uint i = 0u; i < 16u; ++i) {
+                    const uint byte = byte_at(at + 2u + i);
+                    acc_add(acc, nt, xi + i, d * KV[byte & 15u]);
+                    acc_add(acc, nt, xi + 16u + i, d * KV[byte >> 4]);
+                }
+            }
+        } else if (p.type == 12u || p.type == 13u) { // Q4_K (144 bytes) / Q5_K (176 bytes) per 256, 32-value sub-blocks
+            const uint bsz = p.type == 12u ? 144u : 176u;
+            for (uint s = l; s < (p.width >> 5); s += lanes) {
+                const uint at = byte_base + (s >> 3) * bsz, is = s & 7u, c = is >> 1, h = is & 1u;
+                uint sc, m;
+                if (is < 4u) { sc = byte_at(at + 4u + is) & 63u; m = byte_at(at + 8u + is) & 63u; }
+                else {
+                    sc = (byte_at(at + 8u + is) & 15u) | ((byte_at(at + is) >> 6) << 4);
+                    m = (byte_at(at + 8u + is) >> 4) | ((byte_at(at + 4u + is) >> 6) << 4);
+                }
+                const float dl = half_at(at) * float(sc), ml = half_at(at + 2u) * float(m);
+                const uint xi = s * 32u, qbase = at + (p.type == 12u ? 16u : 48u) + 32u * c;
+                for (uint i = 0u; i < 32u; ++i) {
+                    uint q = (byte_at(qbase + i) >> (4u * h)) & 15u;
+                    if (p.type == 13u) q |= ((byte_at(at + 16u + i) >> is) & 1u) << 4;
+                    acc_add(acc, nt, xi + i, dl * float(q) - ml);
+                }
+            }
+        } else if (p.type == 14u) {                // Q6_K: 256 values / 210 bytes, 32-value parts
+            for (uint s = l; s < (p.width >> 5); s += lanes) {
+                const uint at = byte_base + (s >> 3) * 210u, k = s & 7u, chunk = k >> 2, part = k & 3u;
+                const float d = half_at(at + 208u);
+                const uint xi = s * 32u;
+                for (uint i = 0u; i < 32u; ++i) {
+                    const uint low = (byte_at(at + 64u * chunk + 32u * (part & 1u) + i) >> (4u * (part >> 1))) & 15u;
+                    const uint high = (byte_at(at + 128u + 32u * chunk + i) >> (2u * part)) & 3u;
+                    int sc = int(byte_at(at + 192u + 8u * chunk + 2u * part + i / 16u));
+                    if (sc >= 128) sc -= 256;
+                    acc_add(acc, nt, xi + i, d * float(sc) * float(int(low | (high << 4)) - 32));
+                }
+            }
+        } else {                                   // IQ4_XS: 136-byte block, 8 sub-blocks of 32
+            const uint subs = p.width >> 5;
+            for (uint s = l; s < subs; s += lanes) {
+                const uint block = s >> 3, ib = s & 7u;
+                const uint at = base + block * 34u;      // 136-byte block = 34 words
+                const uint head = w[at];                 // d (low half) | scales_h (high half)
+                const uint low = w[at + 1u];             // scales_l, four bits per sub-block
+                const int ls = int(((low >> (4u * ib)) & 15u) | (((head >> (16u + 2u * ib)) & 3u) << 4)) - 32;
+                const float dl = unpackHalf2x16(head).x * float(ls);
+                const uint q = at + 2u + ib * 4u;
+                const uint xi = block * 256u + ib * 32u;
+                for (uint k = 0u; k < 4u; ++k) {
+                    const uint word = w[q + k];
+                    for (uint b = 0u; b < 4u; ++b) {
+                        const uint byte = (word >> (8u * b)) & 255u;
+                        const uint j = k * 4u + b;
+                        acc_add(acc, nt, xi + j, dl * KV[byte & 15u]);
+                        acc_add(acc, nt, xi + 16u + j, dl * KV[byte >> 4]);
+                    }
+                }
+            }
+        }
+    }
+    // Publish one row per token so the reduction is a plain tree per token.
+    for (uint t = 0u; t < nt; ++t) sums[t * 64u + lane] = acc[t];
+    barrier();
+    for (uint t = 0u; t < nt; ++t) {
+        for (uint step = lanes >> 1; step != 0u; step >>= 1) {
+            if (l < step) sums[t * 64u + lane] += sums[t * 64u + lane + step];
+            barrier();
+        }
+    }
+    if (l == 0u && row < p.rows) {
+        if (p.group != 0u) {
+            y[expert * p.rows + row] = sums[lane];
+        } else {
+            const uint out_rows = p.out_rows == 0u ? p.rows : p.out_rows;
+            for (uint t = 0u; t < nt; ++t)
+                y[p.out_row_offset + row + t * out_rows] = sums[t * 64u + lane];
+        }
+    }
+}

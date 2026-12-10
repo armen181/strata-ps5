@@ -1,0 +1,24 @@
+# build output and caches (archive/native/ builds go to archive/native/build*/ when built in place)
+__pycache__/
+*.pyc
+/archive/native/build*/
+/archive/native/.cache/
+/archive/native/results/
+/archive/native/fixtures/
+/archive/native/mtp-bf16/tensors/*.bin
+*.lock
+
+# never commit these
+*.gguf
+*.img
+*.img.xz
+*.tar.gz
+*.elf
+*.ko
+*.so
+*.so.*
+*.a
+*.o
+api_key
+.env
+/archive/linux/image/runtime/

@@ -1,0 +1,229 @@
+--- a/q38-iq3s-tune5-20261106/ecap-rank-build/verify.cpp
++++ b/q38-iq3s-tune5-20261106/pred-diag-build/verify.cpp
+@@ -72,6 +72,9 @@
+ 
+ namespace strata::kernels {
+ void ps5_verify_ecap_rank(int32_t*, float*, int, int, int, void*, bool);
++// STRATA_PS5_PRED_DIAG (ps5-pred-diag.hip, linked like ecap.o): a layer's MoE write from its CACHED experts only
++void ps5_pred_hot_combine(const float* hits, const int32_t* plan, long long capx, const float* w, const float* shared,
++                          const float* shared_gate, float* out, int n_embd, int k, int n_tok, void* stream);
+ }
+ #include <algorithm>
+ #include <atomic>
+@@ -604,6 +607,57 @@
+ }();
+ }  // namespace
+ 
++namespace {
++// STRATA_PS5_PRED_DIAG=1|2 (opt-in, PS5 measurement only; unset: nothing below is allocated, recorded or read).
++// While a layer waits for its missed experts (flag B), the window graph also predicts the NEXT layer's routing from
++// this layer's partial residual: R (the layer's input with its attention write folded in) plus the write of its
++// CACHED experts only (the plan's first list) and the shared expert, through the next layer's FFN-side
++// hyper-connection read and router (variant 0).  =2 adds variant 1, the same from the full residual after the
++// combine (an upper bound; it sits on the critical path).  The top-10 ids and weights go to mapped slots
++// [variant][layer][group]; a per-variant sequence word is stored with the step's ring value after them.  The host
++// only scores them (expert_source.cpp, ps5_pred_score): no read is issued and no buffer of the window's own
++// arithmetic is written, so the tokens are those of the same run without it.  One verifier owns it: the PS5 serve
++// path has one stage and no pipelined windows.
++struct Ps5Pred {
++    const void* owner = nullptr;
++    int mode = 0;                                   // variants recorded: 1 or 2
++    int64_t n_layers = 0, max_t = 0, slot_n = 0;    // slot_n = max_t * k entries
++    float *R = nullptr, *xn = nullptr, *bo = nullptr, *mixed = nullptr, *lo = nullptr, *rs = nullptr, *inj = nullptr,
++          *logits = nullptr, *w = nullptr;          // device scratch, max_t rows each
++    int32_t* ids = nullptr;
++    int32_t *h_ids = nullptr, *m_ids = nullptr;     // mapped [2][n_layers][2][slot_n]
++    float *h_w = nullptr, *m_w = nullptr;
++    uint32_t *h_seq = nullptr, *m_seq = nullptr;    // mapped, word 16 * variant
++    int64_t step = -1, lb = 0;                      // the serving thread's current step (run), for ps5_pred_view
++    int G = 1;
++    size_t slot(int variant, int64_t layer, int grp) const {
++        return (((size_t) variant * (size_t) n_layers + (size_t) layer) * 2 + (size_t) grp) * (size_t) slot_n;
++    }
++};
++Ps5Pred g_ps5_pred;
++}  // namespace
++
++// STRATA_PS5_PRED_DIAG: the prediction for `layer` (made while the layer before it was served, same token group), or
++// false: off, another verifier, the window's first layer, or not published yet.  Called by the pool on the serving
++// thread, after the GPU rang `layer` and before its plan is published.
++bool ps5_pred_view(const void* verifier, int64_t layer, int variant, const int32_t** ids, const float** weights) {
++    const Ps5Pred& P = g_ps5_pred;
++    if (P.owner == nullptr || verifier != P.owner || variant < 0 || variant >= P.mode || P.step < 0 || P.G < 1)
++        return false;
++    const int64_t l = P.lb + P.step / P.G;
++    const int grp = (int) (P.step % P.G);
++    if (layer != l || l <= P.lb || l >= P.n_layers) return false;
++    const uint32_t want = (uint32_t) ((l - 1 - P.lb) * P.G + grp + 1);   // the ring of the layer before, same group
++    const uint32_t seq = *(const volatile uint32_t*) (P.h_seq + 16 * variant);
++    std::atomic_thread_fence(std::memory_order_acquire);
++    strata_load_fence();
++    if (seq < want) return false;
++    const size_t s = P.slot(variant, l, grp);
++    *ids = P.h_ids + s;
++    *weights = P.h_w + s;
++    return true;
++}
++
+ bool Verifier::release_gpu_waits(int timeout_ms) {
+     released_.store(true);
+     trace_ev("RELEASE", -1, -1, timeout_ms);
+@@ -708,6 +762,7 @@
+ #endif
+     const Verifier* self = this;
+     g_diag_verifier.compare_exchange_strong(self, nullptr);
++    if (g_ps5_pred.owner == this) g_ps5_pred.owner = nullptr;   // STRATA_PS5_PRED_DIAG (its buffers stay until exit)
+     for (auto& slot : g_live) {
+         Verifier* me = this;
+         slot.compare_exchange_strong(me, nullptr);
+@@ -1180,6 +1235,43 @@
+         std::fprintf(stderr, "strata verify trace (#649): on\n");
+ #endif
+     }
++    if (const char* pdv = std::getenv("STRATA_PS5_PRED_DIAG");
++        pdv != nullptr && std::atoi(pdv) > 0 && g_ps5_pred.owner == nullptr && lb_ == 0 && le_ == g.n_layers) {
++        Ps5Pred& P = g_ps5_pred;
++        const uint64_t NEX = (uint64_t) g.n_expert, LRX = (uint64_t) g.hc_lr;
++        // device scratch: R and xn (T x hc x n_embd), bo and mixed (T x n_embd), lo, rs, inject, logits, weights, ids
++        const uint64_t fR = T * HC * N, fB = T * N, fLo = T * LRX, fRs = T * HC, fLg = T * NEX, fK = T * K;
++        const size_t dbytes = (size_t) (2 * fR + 2 * fB + fLo + 2 * fRs + fLg + 2 * fK) * 4 + 16 * 256;
++        uint8_t* dev = nullptr;
++        if (cudaMalloc((void**) &dev, dbytes) != cudaSuccess) {
++            err = "verify: STRATA_PS5_PRED_DIAG scratch (" + std::to_string(dbytes >> 10) + " KiB) does not fit";
++            return false;
++        }
++        cudaMemset(dev, 0, dbytes);
++        size_t at = 0;
++        auto take = [&](uint64_t floats) {
++            float* p = (float*) (dev + at);
++            at += (size_t) ((floats * 4 + 255) & ~255ull);
++            return p;
++        };
++        P.R = take(fR); P.xn = take(fR); P.bo = take(fB); P.mixed = take(fB); P.lo = take(fLo); P.rs = take(fRs);
++        P.inj = take(fRs); P.logits = take(fLg); P.w = take(fK); P.ids = (int32_t*) take(fK);
++        const size_t slots = (size_t) 2 * (size_t) g.n_layers * 2 * (size_t) fK;   // [variant][layer][group][T * k]
++        void *hm = nullptr, *dm = nullptr;
++        if (!mapped(slots * 8 + 2 * 64, &hm, &dm)) {
++            err = "verify: STRATA_PS5_PRED_DIAG mapped slots could not be allocated " + strata::core::pin_exhausted_hint();
++            return false;
++        }
++        P.h_ids = (int32_t*) hm; P.m_ids = (int32_t*) dm;
++        P.h_w = (float*) ((int32_t*) hm + slots); P.m_w = (float*) ((int32_t*) dm + slots);
++        P.h_seq = (uint32_t*) ((int32_t*) hm + 2 * slots); P.m_seq = (uint32_t*) ((int32_t*) dm + 2 * slots);
++        P.n_layers = g.n_layers; P.max_t = (int64_t) T; P.slot_n = (int64_t) fK;
++        P.mode = std::min(2, std::atoi(pdv));
++        P.owner = this;
++        std::fprintf(stderr, "strata: STRATA_PS5_PRED_DIAG=%d: the next layer's routing is predicted from the partial "
++                             "residual (after the cached experts%s) and scored by the host; no reads, outputs unchanged\n",
++                     P.mode, P.mode >= 2 ? ", and from the full residual after the combine" : "");
++    }
+     prof_on_ = std::getenv("STRATA_VERIFY_PROFILE") != nullptr;
+     if (const char* rs = std::getenv("STRATA_ROUTE_STATS"); rs != nullptr && rs[0] == '1') {
+         const size_t nrs = (size_t) 9 * (size_t) g.n_layers * 8;
+@@ -2396,6 +2488,67 @@
+         return true;
+     };
+ 
++    // ---------------------------------------------------------------- STRATA_PS5_PRED_DIAG (see Ps5Pred)
++    // The next layer's routing predicted from this layer's residual: variant 0 from R + the cached experts' write
++    // (recorded after the cached experts, where the GPU then waits for flag B), variant 1 from R + the combine's
++    // output.  Reads R_, inj2_, bo_ (variant 1), the plan copy, the hit rows, w_ and shared_; writes only the
++    // diagnostic's scratch and mapped slots.  Unset or not the owner: records nothing.
++    auto ps5_pred_record = [&](int variant, int64_t l, int grp, int tb, int n, uint32_t ring, const int32_t* plan_dev,
++                               const float* hits, int64_t capx_) -> bool {
++        Ps5Pred& P = g_ps5_pred;
++        if (P.owner != this || variant >= P.mode || batch_rec_ || l + 1 >= le_ || NE != 512 || K != 10 || n < 1 ||
++            (int64_t) (tb + n) > P.max_t)
++            return true;
++        if (variant == 0 && (!sink_.demand_overlap || sink_.pcie_mode != 1 || device_plan_)) return true;
++        const LayerView v1(wt, l + 1);
++        const WeightRef *wn1 = need(v1, "hc_ffn_norm.weight", err), *wd1 = need(v1, "hc_ffn_down.weight", err),
++                        *wu1 = need(v1, "hc_ffn_up.weight", err), *wi1 = need(v1, "hc_ffn_inject.weight", err);
++        const WeightRef* wr1 = v1.get("ffn_gate_inp.weight");
++        if (!wn1 || !wd1 || !wu1 || !wi1 || wr1 == nullptr) {
++            if (err.empty()) err = "verify: STRATA_PS5_PRED_DIAG: layer " + std::to_string(l + 1) + " has no router weight";
++            return false;
++        }
++        const float* bo_in = bo_;   // variant 1: the combine's output, the layer's whole MoE write
++        if (variant == 0) {
++            if (sh_stream_on() && !prof_on_ && sh_cs_ != nullptr && ev_fork_ != nullptr && ev_join_ != nullptr)
++                cudaStreamWaitEvent(cs, ev_join_, 0);   // a forked shared expert (off on HIP) is joined before it is read
++            try {
++                ps5_pred_hot_combine(hits, plan_dev, (long long) capx_, w_ + (size_t) tb * K, shared_ + (size_t) tb * N,
++                                     sg_gated_[grp] ? sh_g_ + tb : nullptr, P.bo + (size_t) tb * N, (int) N, (int) K, n, cs);
++            } catch (const std::exception& e) {
++                err = std::string("verify: STRATA_PS5_PRED_DIAG: ") + e.what();
++                return false;
++            }
++            bo_in = P.bo;
++        }
++        FusedGrArgs fa[kFusedGrWideT];
++        for (int t = tb; t < tb + n; ++t) {
++            FusedGrArgs& a = fa[t - tb];
++            a.R = Rt(t); a.R_out = P.R + (size_t) t * HC * N; a.apply = true;   // R' goes to the scratch: R_ is not written
++            a.bo_prev = bo_in + (size_t) t * N; a.inj_prev = inj2_ + (size_t) t * HC;
++            a.w_norm = (const float*) wn1->data; a.w_down = (const uint16_t*) wd1->data;
++            a.w_up = (const uint16_t*) wu1->data; a.w_inject = (const uint16_t*) wi1->data;
++            a.q8_down = (const uint8_t*) wd1->hc_q8; a.q8_up = (const uint8_t*) wu1->hc_q8;
++            a.q8_inject = (const uint8_t*) wi1->hc_q8;
++            a.s_down = wd1->q8_scale; a.s_up = wu1->q8_scale;
++            a.eps = EPS; a.lo = P.lo + (size_t) t * g.hc_lr; a.rs = P.rs + (size_t) t * HC;
++            a.inject_out = P.inj + (size_t) t * HC; a.mixed = P.mixed + (size_t) t * N;
++        }
++        if (!fused_gr_read_persist(fa, n, cs)) (void) fused_gr_read_multi(fa, n, P.xn + (size_t) tb * HC * N, cs);
++        try {
++            bf16_gemv_fp32_mmvf_multi(P.mixed + (size_t) tb * N, N, (const uint16_t*) wr1->data, P.logits + (size_t) tb * NE,
++                                      NE, N, NE, n, cs);
++            native_router_top10_multi(P.logits + (size_t) tb * NE, P.ids + (size_t) tb * K, P.w + (size_t) tb * K, n, cs);
++        } catch (const std::exception& e) {
++            err = std::string("verify: STRATA_PS5_PRED_DIAG router: ") + e.what();
++            return false;
++        }
++        const size_t s = P.slot(variant, l + 1, grp);
++        doorbell_publish_value(nullptr, P.ids + (size_t) tb * K, P.w + (size_t) tb * K, 0, (int64_t) n * K, nullptr,
++                               P.m_ids + s, P.m_w + s, P.m_seq + 16 * variant, ring, cs);
++        return true;
++    };
++
+     // ---------------------------------------------------------------- post(l, group): experts, combine
+     static const bool fuse_head_gr_env = [] {
+         const char* e = std::getenv("STRATA_FUSE_HEAD_GR");
+@@ -2468,6 +2621,9 @@
+             }
+             stamp(l, 19, grp);
+             grouped(p_ptr, p_start, p_counts, 0, hit_out, true);
++            // STRATA_PS5_PRED_DIAG: the next layer's routing from this layer's partial residual, while the GPU would
++            // otherwise wait below for the missed experts (flag B); a profiled run counts it in "VRAM hits"
++            if (!ps5_pred_record(0, l, grp, tb, n, ring, pl, hit_out, capx)) return false;
+             stamp(l, 20, grp);
+             if (device_plan_) wait_flag_ge_or(m_flagB_, ring, skip_ + grp, cs);
+             else if (m_bal_ != nullptr)   // set_pcie_balance: the PCIe part starts
+@@ -2558,6 +2714,8 @@
+         if (remote_opt_) remote_opt_->combine(bo_ + tb * N, y_dummy_ + tb * N, tb, n,
+                               device_plan_ ? skip_ + grp : nullptr, ring, cs);
+         stamp(l, 24, grp);
++        // STRATA_PS5_PRED_DIAG=2: the same prediction from the full residual (after the combine; on the critical path)
++        if (!cvec().covers(l) && !ps5_pred_record(1, l, grp, tb, n, ring, pl, hit_out, capx)) return false;
+         if (tap_on_ && (!batch_rec_ || tap_batch_) && l < (int64_t) tap_slot_.size() && tap_slot_[(size_t) l] >= 0) {
+             // the layer's completed output: R with this FFN half's write applied (the next layer's read would fold it), the mean of
+             // the hc streams, all rows of the group in one launch
+@@ -3151,6 +3309,11 @@
+     *(volatile uint32_t*) h_flag_ = 0;
+     *(volatile uint32_t*) h_flagA_ = 0;
+     *(volatile uint32_t*) h_flagB_ = 0;
++    if (g_ps5_pred.owner == this) {   // STRATA_PS5_PRED_DIAG: only this window's predictions count
++        *(volatile uint32_t*) g_ps5_pred.h_seq = 0;
++        *(volatile uint32_t*) (g_ps5_pred.h_seq + 16) = 0;
++        g_ps5_pred.step = -1;
++    }
+     // the overlapped split: the next stage's graph is launched after this, and must see THIS window's raise
+     if (hflag_out_h_ != nullptr) *(volatile uint32_t*) hflag_out_h_ = 0;
+     if (herr_h_ != nullptr) *(volatile uint32_t*) herr_h_ = 0;
+@@ -3565,6 +3728,7 @@
+             !adapt_gate_wait((int32_t) l, err)) return false;
+         cur_layer_ = want - 1;
+         set_plan_slot(grp);
++        if (g_ps5_pred.owner == this) { g_ps5_pred.step = k; g_ps5_pred.G = G; g_ps5_pred.lb = lb_; }   // STRATA_PS5_PRED_DIAG
+         const int tb = gtb[grp], n = gte[grp] - gtb[grp];
+         progress_at("verify window: the CPU experts of layer", l);
+         if (remote_opt_) remote_opt_->begin(h_w_ + (size_t) tb * ss.k, tb, n);

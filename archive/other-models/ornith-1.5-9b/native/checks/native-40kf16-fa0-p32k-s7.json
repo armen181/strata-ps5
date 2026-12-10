@@ -1,0 +1,42 @@
+{
+ "result": {
+  "label": "native-40kf16-fa0-p32k-s7",
+  "prompt_tokens": 32768,
+  "prompt_n": 32768,
+  "prefill_tps": 341.4,
+  "gen_tokens": 256,
+  "decode_tps": 13.98,
+  "draft_n": null,
+  "draft_accepted": null,
+  "wall_s": 114.3,
+  "finish": "length",
+  "think_chars": 428,
+  "answer_chars": 442,
+  "sha": "35f8004e",
+  "seed": 7,
+  "rp": 1.05,
+  "min_p": 0.05,
+  "samplers": "top_k;penalties;dry;top_n_sigma;typ_p;top_p;min_p;xtc;temperature"
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 32768,
+  "prompt_ms": 95989.7,
+  "prompt_per_token_ms": 2.9293731689453124,
+  "prompt_per_second": 341.36995948523645,
+  "predicted_n": 256,
+  "predicted_ms": 18233.878,
+  "predicted_per_token_ms": 71.50540392156863,
+  "predicted_per_second": 13.984957012435862
+ },
+ "usage": {
+  "completion_tokens": 256,
+  "prompt_tokens": 32768,
+  "total_tokens": 33024,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "reasoning": "The user has given me a large block of reference records (which appear to be filler/distractor content), but then gave me an actual task: write a complete, playable Snake game in a single HTML file.\n\nLet me focus on the actual task and ignore the irrelevant reference records. I'll write a clean, self-contained Snake game with canvas, arrow-key/WASD controls, food, score, game-over, and restart.\n\nLet me write this carefully.\n",
+ "content": "The reference records are filler noise \u2014 I'll ignore them and complete your actual task: a single-file Snake game.\n\n```html\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>Snake</title>\n<style>\n  :root { --bg:#10141b; --panel:#1a2029; --grid:#141a23; --snake:#4ade80; --food:#f87171; --text:#e5e7eb; }\n  * { box-sizing: border-box; }\n  html, body {\n"
+}

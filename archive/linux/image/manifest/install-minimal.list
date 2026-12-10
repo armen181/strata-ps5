@@ -1,0 +1,17 @@
+network-manager
+network-manager-config-connectivity-ubuntu
+wpasupplicant
+wireless-regdb
+iw
+ethtool
+rfkill
+iproute2
+gawk
+libtinfo-dev
+apt-utils
+curl
+rsync
+iputils-ping
+wget
+netcat-openbsd
+nvme-cli

@@ -1,0 +1,1443 @@
+{
+  "schema": "strata-native-model-bringup-validation-v1",
+  "date": "2026-11-08",
+  "goal": "Run the existing Qwen3.8 Flash-Next IQ3_S on native PS5 OS before further two-SSD work",
+  "goal_achieved": false,
+  "implemented": "Native Strata GGUF reader component and read-only M.2 discovery",
+  "native_target": "<ps5-ip>:9021",
+  "console_runs": [
+    {
+      "directory": "results/native-model-paths-2026-11-08-run1",
+      "elf_sha256": "bdde50737d2012a78a09d3cfd0ebd9e0772a1e2b89723244b0782e054f8dcf98",
+      "transport_status": "ok",
+      "result": {
+        "schema": "strata-native-info-v1",
+        "status": "ok",
+        "execution_context": "elf-loader-payload",
+        "pid": 89,
+        "uid": 1,
+        "firmware": {
+          "result": 0,
+          "text": "13.590.001",
+          "version_hex": "0x13590001"
+        },
+        "uname": {
+          "result": 0,
+          "system": "FreeBSD",
+          "release": "0.0-prototype",
+          "machine": "amd64"
+        },
+        "payload_direct_pool_bytes": 0,
+        "sdk_sysctl": {
+          "result": 0,
+          "value_hex": "0x13600007"
+        },
+        "mount_count": 1079,
+        "mounts": [
+          {
+            "path": "/",
+            "source": "md0",
+            "type": "exfatfs",
+            "block_size": 4096,
+            "blocks": 1786
+          },
+          {
+            "path": "/dev",
+            "source": "devfs",
+            "type": "devfs",
+            "block_size": 512,
+            "blocks": 2
+          },
+          {
+            "path": "/system_tmp",
+            "source": "tmpfs",
+            "type": "tmpfs",
+            "block_size": 16384,
+            "blocks": 16
+          },
+          {
+            "path": "/system",
+            "source": "/dev/ssd0.system",
+            "type": "exfatfs",
+            "block_size": 65536,
+            "blocks": 10236
+          },
+          {
+            "path": "/system_ex",
+            "source": "/dev/ssd0.system_ex",
+            "type": "exfatfs",
+            "block_size": 65536,
+            "blocks": 24570
+          },
+          {
+            "path": "/system_data",
+            "source": "/dev/ssd0.system_data",
+            "type": "ufs",
+            "block_size": 65536,
+            "blocks": 130811
+          },
+          {
+            "path": "/user",
+            "source": "ssd0.user",
+            "type": "bfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/original_user",
+            "source": "/user",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/original_system_data",
+            "source": "/system_data",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 130811
+          },
+          {
+            "path": "/update",
+            "source": "/dev/ssd0.update",
+            "type": "exfatfs",
+            "block_size": 65536,
+            "blocks": 65527
+          },
+          {
+            "path": "/mnt",
+            "source": "tmpfs",
+            "type": "tmpfs",
+            "block_size": 16384,
+            "blocks": 128
+          },
+          {
+            "path": "/preinst",
+            "source": "/dev/ssd0.preinst",
+            "type": "exfatfs",
+            "block_size": 65536,
+            "blocks": 2364
+          },
+          {
+            "path": "/devlog/app",
+            "source": "/user/devlog/app",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/devlog/system",
+            "source": "/user/devlog/system",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/system_data/eap/rodata",
+            "source": "/dev/md32",
+            "type": "ufs",
+            "block_size": 4096,
+            "blocks": 3911
+          },
+          {
+            "path": "/data",
+            "source": "/user/data",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/mnt/rnps",
+            "source": "/dev/lvd0",
+            "type": "ufs",
+            "block_size": 65536,
+            "blocks": 16353
+          },
+          {
+            "path": "/mnt/usb0",
+            "source": "/dev/da1p2",
+            "type": "exfatfs",
+            "block_size": 4096,
+            "blocks": 127486
+          },
+          {
+            "path": "/mnt/ext1",
+            "source": "/dev/ssd1.user",
+            "type": "bfs",
+            "block_size": 65536,
+            "blocks": 15261573
+          },
+          {
+            "path": "/mnt/original_m2",
+            "source": "/mnt/ext1",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 15261573
+          }
+        ],
+        "directories": [
+          {
+            "path": "/data",
+            "entries": [
+              "shadowmount",
+              "linuxdebug",
+              "etaHEN",
+              "itemzflow",
+              "PS5Xplorer",
+              "homebrew",
+              "strata-native"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt",
+            "entries": [
+              "disc",
+              "system_data.tmp",
+              "rnps",
+              "original_m2",
+              "ext0",
+              "ext1",
+              "sandbox",
+              "rnps2.tmp",
+              "rnps2",
+              "pfs",
+              "usb1",
+              "usb0",
+              "usb3",
+              "usb2",
+              "usb5",
+              "usb4",
+              "usb7",
+              "usb6"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/data/homebrew",
+            "entries": [
+              "PPSA99000"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/user/homebrew",
+            "errno": 2
+          },
+          {
+            "path": "/mnt/original_m2",
+            "entries": [
+              "lost+found",
+              "user",
+              "strata-native"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/ext0",
+            "entries": [],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/ext1",
+            "entries": [
+              "lost+found",
+              "user",
+              "strata-native"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/usb0",
+            "entries": [
+              "bzImage",
+              "bzImage.old",
+              "initrd.img",
+              "initrd.img.old",
+              "cmdline.txt",
+              "vram.txt",
+              "kexec.sh",
+              "ps5_autoloader",
+              "lib",
+              "cmdline.txt.ubuntu2604",
+              "cmdline.txt.m2",
+              "cmdline.txt.before-gtt13"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/usb1",
+            "entries": [],
+            "truncated": false
+          },
+          {
+            "path": "/data/shadowmount",
+            "entries": [
+              "config.ini",
+              "debug.log.1",
+              "smp_icon.png",
+              "debug.log"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/data/etaHEN/plugins",
+            "entries": [
+              "apps",
+              "itemzflow_xml_patches.plugin"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/data/homebrew/PPSA99000",
+            "entries": [
+              "assets",
+              "eboot.bin",
+              "lapy-manifest.json",
+              "lapy.elf",
+              "licenses",
+              "sce_module",
+              "sce_sys",
+              "self-updater.elf",
+              "store-worker.elf"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/ext1/user",
+            "entries": [
+              "bgft"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/ext1/user/data",
+            "errno": 2
+          },
+          {
+            "path": "/mnt/ext1/user/home",
+            "errno": 2
+          },
+          {
+            "path": "/mnt/ext1/data",
+            "errno": 2
+          },
+          {
+            "path": "/data/models",
+            "errno": 2
+          },
+          {
+            "path": "/data/strata",
+            "errno": 2
+          }
+        ]
+      },
+      "error": null,
+      "artifacts": {
+        "payload.elf": "bdde50737d2012a78a09d3cfd0ebd9e0772a1e2b89723244b0782e054f8dcf98",
+        "stdout.bin": "25e626005610caebb4ac0257aa1da319cbb4c59a77de3d82f75dfc6256c763a8",
+        "stdout.txt": "25e626005610caebb4ac0257aa1da319cbb4c59a77de3d82f75dfc6256c763a8",
+        "run.json": "a7495226ea04ec8eca628a1f802b7dbe204c5518f9f7c34a2585d87d38f884f9"
+      }
+    },
+    {
+      "directory": "results/native-model-paths-2026-11-08-run2",
+      "elf_sha256": "fc267b0c5bf6420d61615180938dfcef6e86f3ccef39afd5d7a079a698f5c2c7",
+      "transport_status": "ok",
+      "result": {
+        "schema": "strata-native-info-v1",
+        "status": "ok",
+        "execution_context": "elf-loader-payload",
+        "pid": 90,
+        "uid": 1,
+        "firmware": {
+          "result": 0,
+          "text": "13.590.001",
+          "version_hex": "0x13590001"
+        },
+        "uname": {
+          "result": 0,
+          "system": "FreeBSD",
+          "release": "0.0-prototype",
+          "machine": "amd64"
+        },
+        "payload_direct_pool_bytes": 0,
+        "sdk_sysctl": {
+          "result": 0,
+          "value_hex": "0x13600007"
+        },
+        "mount_count": 1079,
+        "mounts": [
+          {
+            "path": "/",
+            "source": "md0",
+            "type": "exfatfs",
+            "block_size": 4096,
+            "blocks": 1786
+          },
+          {
+            "path": "/dev",
+            "source": "devfs",
+            "type": "devfs",
+            "block_size": 512,
+            "blocks": 2
+          },
+          {
+            "path": "/system_tmp",
+            "source": "tmpfs",
+            "type": "tmpfs",
+            "block_size": 16384,
+            "blocks": 16
+          },
+          {
+            "path": "/system",
+            "source": "/dev/ssd0.system",
+            "type": "exfatfs",
+            "block_size": 65536,
+            "blocks": 10236
+          },
+          {
+            "path": "/system_ex",
+            "source": "/dev/ssd0.system_ex",
+            "type": "exfatfs",
+            "block_size": 65536,
+            "blocks": 24570
+          },
+          {
+            "path": "/system_data",
+            "source": "/dev/ssd0.system_data",
+            "type": "ufs",
+            "block_size": 65536,
+            "blocks": 130811
+          },
+          {
+            "path": "/user",
+            "source": "ssd0.user",
+            "type": "bfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/original_user",
+            "source": "/user",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/original_system_data",
+            "source": "/system_data",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 130811
+          },
+          {
+            "path": "/update",
+            "source": "/dev/ssd0.update",
+            "type": "exfatfs",
+            "block_size": 65536,
+            "blocks": 65527
+          },
+          {
+            "path": "/mnt",
+            "source": "tmpfs",
+            "type": "tmpfs",
+            "block_size": 16384,
+            "blocks": 128
+          },
+          {
+            "path": "/preinst",
+            "source": "/dev/ssd0.preinst",
+            "type": "exfatfs",
+            "block_size": 65536,
+            "blocks": 2364
+          },
+          {
+            "path": "/devlog/app",
+            "source": "/user/devlog/app",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/devlog/system",
+            "source": "/user/devlog/system",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/system_data/eap/rodata",
+            "source": "/dev/md32",
+            "type": "ufs",
+            "block_size": 4096,
+            "blocks": 3911
+          },
+          {
+            "path": "/data",
+            "source": "/user/data",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/mnt/rnps",
+            "source": "/dev/lvd0",
+            "type": "ufs",
+            "block_size": 65536,
+            "blocks": 16353
+          },
+          {
+            "path": "/mnt/usb0",
+            "source": "/dev/da1p2",
+            "type": "exfatfs",
+            "block_size": 4096,
+            "blocks": 127486
+          },
+          {
+            "path": "/mnt/ext1",
+            "source": "/dev/ssd1.user",
+            "type": "bfs",
+            "block_size": 65536,
+            "blocks": 15261573
+          },
+          {
+            "path": "/mnt/original_m2",
+            "source": "/mnt/ext1",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 15261573
+          }
+        ],
+        "directories": [
+          {
+            "path": "/data",
+            "entries": [
+              "shadowmount",
+              "linuxdebug",
+              "etaHEN",
+              "itemzflow",
+              "PS5Xplorer",
+              "homebrew",
+              "strata-native"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt",
+            "entries": [
+              "disc",
+              "system_data.tmp",
+              "rnps",
+              "original_m2",
+              "ext0",
+              "ext1",
+              "sandbox",
+              "rnps2.tmp",
+              "rnps2",
+              "pfs",
+              "usb1",
+              "usb0",
+              "usb3",
+              "usb2",
+              "usb5",
+              "usb4",
+              "usb7",
+              "usb6"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/data/homebrew",
+            "entries": [
+              "PPSA99000"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/user/homebrew",
+            "errno": 2
+          },
+          {
+            "path": "/mnt/original_m2",
+            "entries": [
+              "lost+found",
+              "user",
+              "strata-native"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/ext0",
+            "entries": [],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/ext1",
+            "entries": [
+              "lost+found",
+              "user",
+              "strata-native"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/usb0",
+            "entries": [
+              "bzImage",
+              "bzImage.old",
+              "initrd.img",
+              "initrd.img.old",
+              "cmdline.txt",
+              "vram.txt",
+              "kexec.sh",
+              "ps5_autoloader",
+              "lib",
+              "cmdline.txt.ubuntu2604",
+              "cmdline.txt.m2",
+              "cmdline.txt.before-gtt13"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/usb1",
+            "entries": [],
+            "truncated": false
+          },
+          {
+            "path": "/data/shadowmount",
+            "entries": [
+              "config.ini",
+              "debug.log.1",
+              "smp_icon.png",
+              "debug.log"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/data/etaHEN/plugins",
+            "entries": [
+              "apps",
+              "itemzflow_xml_patches.plugin"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/data/homebrew/PPSA99000",
+            "entries": [
+              "assets",
+              "eboot.bin",
+              "lapy-manifest.json",
+              "lapy.elf",
+              "licenses",
+              "sce_module",
+              "sce_sys",
+              "self-updater.elf",
+              "store-worker.elf"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/ext1/user",
+            "entries": [
+              "bgft"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/ext1/user/data",
+            "errno": 2
+          },
+          {
+            "path": "/mnt/ext1/user/home",
+            "errno": 2
+          },
+          {
+            "path": "/mnt/ext1/data",
+            "errno": 2
+          },
+          {
+            "path": "/data/models",
+            "errno": 2
+          },
+          {
+            "path": "/data/strata",
+            "errno": 2
+          },
+          {
+            "path": "/data/linuxdebug",
+            "entries": [
+              "loader.log"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/ext1/user/bgft",
+            "entries": [
+              "task",
+              "trash"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/dev",
+            "entries": [
+              "geom.ctl",
+              "console",
+              "devctl",
+              "random",
+              "urandom",
+              "dipsw",
+              "fd",
+              "stdin",
+              "stdout",
+              "stderr",
+              "auditpipe",
+              "usbc",
+              "s3da",
+              "deci_stdout",
+              "deci_stderr",
+              "deci_tty2",
+              "deci_tty3",
+              "deci_tty4",
+              "deci_tty5",
+              "deci_tty6",
+              "deci_tty7",
+              "deci_tty8",
+              "deci_tty9",
+              "deci_tty10",
+              "deci_tty11",
+              "deci_tty12",
+              "deci_tty13",
+              "deci_tty14",
+              "deci_ttya0",
+              "deci_ttyb0",
+              "deci_ttyc0",
+              "deci_coredump",
+              "deci_mp4_mmc",
+              "deci_mp4_ioc",
+              "dldbg",
+              "full",
+              "null",
+              "zero",
+              "deci_stdin",
+              "rootparam",
+              "hdmi",
+              "exthdd",
+              "transactionid.ctl",
+              "crepo",
+              "cloudsd2",
+              "dngl",
+              "evlg0",
+              "evlg1",
+              "pfsmgr",
+              "otpaccess",
+              "manuauth",
+              "m2.ctl",
+              "hmd2_cmd",
+              "hmd2_imu",
+              "hmd2_dfu",
+              "hmd2_log",
+              "hmd2_reloc",
+              "hmd2_track",
+              "hmd2_leddet",
+              "hmd2_image",
+              "hmd2_gen_data",
+              "hmd2_slam_trace",
+              "hmd2_gaze",
+              "ctty"
+            ],
+            "truncated": true
+          }
+        ]
+      },
+      "error": null,
+      "artifacts": {
+        "payload.elf": "fc267b0c5bf6420d61615180938dfcef6e86f3ccef39afd5d7a079a698f5c2c7",
+        "stdout.bin": "73d30db36aeb2e4ae311bfb0ed9b9be58597afd553ee8d24a8f88f960c62265f",
+        "stdout.txt": "73d30db36aeb2e4ae311bfb0ed9b9be58597afd553ee8d24a8f88f960c62265f",
+        "run.json": "7ab37975e45cf82280928192b3bf592338f18330fbb8b03c8b2e7f2797800341"
+      }
+    },
+    {
+      "directory": "results/native-model-paths-2026-11-08-run3",
+      "elf_sha256": "0b0a278fc1df88858ae083657df1c3a615aafc3b7b15711934642d8c50349c73",
+      "transport_status": "ok",
+      "result": {
+        "schema": "strata-native-info-v1",
+        "status": "ok",
+        "execution_context": "elf-loader-payload",
+        "pid": 91,
+        "uid": 1,
+        "firmware": {
+          "result": 0,
+          "text": "13.590.001",
+          "version_hex": "0x13590001"
+        },
+        "uname": {
+          "result": 0,
+          "system": "FreeBSD",
+          "release": "0.0-prototype",
+          "machine": "amd64"
+        },
+        "payload_direct_pool_bytes": 0,
+        "sdk_sysctl": {
+          "result": 0,
+          "value_hex": "0x13600007"
+        },
+        "mount_count": 1079,
+        "mounts": [
+          {
+            "path": "/",
+            "source": "md0",
+            "type": "exfatfs",
+            "block_size": 4096,
+            "blocks": 1786
+          },
+          {
+            "path": "/dev",
+            "source": "devfs",
+            "type": "devfs",
+            "block_size": 512,
+            "blocks": 2
+          },
+          {
+            "path": "/system_tmp",
+            "source": "tmpfs",
+            "type": "tmpfs",
+            "block_size": 16384,
+            "blocks": 16
+          },
+          {
+            "path": "/system",
+            "source": "/dev/ssd0.system",
+            "type": "exfatfs",
+            "block_size": 65536,
+            "blocks": 10236
+          },
+          {
+            "path": "/system_ex",
+            "source": "/dev/ssd0.system_ex",
+            "type": "exfatfs",
+            "block_size": 65536,
+            "blocks": 24570
+          },
+          {
+            "path": "/system_data",
+            "source": "/dev/ssd0.system_data",
+            "type": "ufs",
+            "block_size": 65536,
+            "blocks": 130811
+          },
+          {
+            "path": "/user",
+            "source": "ssd0.user",
+            "type": "bfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/original_user",
+            "source": "/user",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/original_system_data",
+            "source": "/system_data",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 130811
+          },
+          {
+            "path": "/update",
+            "source": "/dev/ssd0.update",
+            "type": "exfatfs",
+            "block_size": 65536,
+            "blocks": 65527
+          },
+          {
+            "path": "/mnt",
+            "source": "tmpfs",
+            "type": "tmpfs",
+            "block_size": 16384,
+            "blocks": 128
+          },
+          {
+            "path": "/preinst",
+            "source": "/dev/ssd0.preinst",
+            "type": "exfatfs",
+            "block_size": 65536,
+            "blocks": 2364
+          },
+          {
+            "path": "/devlog/app",
+            "source": "/user/devlog/app",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/devlog/system",
+            "source": "/user/devlog/system",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/system_data/eap/rodata",
+            "source": "/dev/md32",
+            "type": "ufs",
+            "block_size": 4096,
+            "blocks": 3911
+          },
+          {
+            "path": "/data",
+            "source": "/user/data",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 10242047
+          },
+          {
+            "path": "/mnt/rnps",
+            "source": "/dev/lvd0",
+            "type": "ufs",
+            "block_size": 65536,
+            "blocks": 16353
+          },
+          {
+            "path": "/mnt/usb0",
+            "source": "/dev/da1p2",
+            "type": "exfatfs",
+            "block_size": 4096,
+            "blocks": 127486
+          },
+          {
+            "path": "/mnt/ext1",
+            "source": "/dev/ssd1.user",
+            "type": "bfs",
+            "block_size": 65536,
+            "blocks": 15261573
+          },
+          {
+            "path": "/mnt/original_m2",
+            "source": "/mnt/ext1",
+            "type": "nullfs",
+            "block_size": 65536,
+            "blocks": 15261573
+          }
+        ],
+        "storage_devices": [
+          "nvme1",
+          "nvme1ns1",
+          "ssd0",
+          "ssd0.preinst",
+          "ssd0.system",
+          "ssd0.system_b",
+          "ssd0.system_ex",
+          "ssd0.system_ex_b",
+          "ssd0.swap",
+          "ssd0.system_data",
+          "ssd0.update",
+          "ssd0.user",
+          "ssd0.app_temp0",
+          "ssd0.app_swap",
+          "ssd0.hibernation",
+          "ssd0.bd_rvlist",
+          "ssd0.swapx0",
+          "ssd0.swapx1",
+          "ssd0.swapx2",
+          "da1",
+          "da1p1",
+          "da1p2",
+          "ssd1",
+          "ssd1.user",
+          "ssd1.system"
+        ],
+        "directories": [
+          {
+            "path": "/data",
+            "entries": [
+              "shadowmount",
+              "linuxdebug",
+              "etaHEN",
+              "itemzflow",
+              "PS5Xplorer",
+              "homebrew",
+              "strata-native"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt",
+            "entries": [
+              "disc",
+              "system_data.tmp",
+              "rnps",
+              "original_m2",
+              "ext0",
+              "ext1",
+              "sandbox",
+              "rnps2.tmp",
+              "rnps2",
+              "pfs",
+              "usb1",
+              "usb0",
+              "usb3",
+              "usb2",
+              "usb5",
+              "usb4",
+              "usb7",
+              "usb6"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/data/homebrew",
+            "entries": [
+              "PPSA99000"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/user/homebrew",
+            "errno": 2
+          },
+          {
+            "path": "/mnt/original_m2",
+            "entries": [
+              "lost+found",
+              "user",
+              "strata-native"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/ext0",
+            "entries": [],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/ext1",
+            "entries": [
+              "lost+found",
+              "user",
+              "strata-native"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/usb0",
+            "entries": [
+              "bzImage",
+              "bzImage.old",
+              "initrd.img",
+              "initrd.img.old",
+              "cmdline.txt",
+              "vram.txt",
+              "kexec.sh",
+              "ps5_autoloader",
+              "lib",
+              "cmdline.txt.ubuntu2604",
+              "cmdline.txt.m2",
+              "cmdline.txt.before-gtt13"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/usb1",
+            "entries": [],
+            "truncated": false
+          },
+          {
+            "path": "/data/shadowmount",
+            "entries": [
+              "config.ini",
+              "debug.log.1",
+              "smp_icon.png",
+              "debug.log"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/data/etaHEN/plugins",
+            "entries": [
+              "apps",
+              "itemzflow_xml_patches.plugin"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/data/homebrew/PPSA99000",
+            "entries": [
+              "assets",
+              "eboot.bin",
+              "lapy-manifest.json",
+              "lapy.elf",
+              "licenses",
+              "sce_module",
+              "sce_sys",
+              "self-updater.elf",
+              "store-worker.elf"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/ext1/user",
+            "entries": [
+              "bgft"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/ext1/user/data",
+            "errno": 2
+          },
+          {
+            "path": "/mnt/ext1/user/home",
+            "errno": 2
+          },
+          {
+            "path": "/mnt/ext1/data",
+            "errno": 2
+          },
+          {
+            "path": "/data/models",
+            "errno": 2
+          },
+          {
+            "path": "/data/strata",
+            "errno": 2
+          },
+          {
+            "path": "/data/linuxdebug",
+            "entries": [
+              "loader.log"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/mnt/ext1/user/bgft",
+            "entries": [
+              "task",
+              "trash"
+            ],
+            "truncated": false
+          },
+          {
+            "path": "/dev",
+            "entries": [
+              "geom.ctl",
+              "console",
+              "devctl",
+              "random",
+              "urandom",
+              "dipsw",
+              "fd",
+              "stdin",
+              "stdout",
+              "stderr",
+              "auditpipe",
+              "usbc",
+              "s3da",
+              "deci_stdout",
+              "deci_stderr",
+              "deci_tty2",
+              "deci_tty3",
+              "deci_tty4",
+              "deci_tty5",
+              "deci_tty6",
+              "deci_tty7",
+              "deci_tty8",
+              "deci_tty9",
+              "deci_tty10",
+              "deci_tty11",
+              "deci_tty12",
+              "deci_tty13",
+              "deci_tty14",
+              "deci_ttya0",
+              "deci_ttyb0",
+              "deci_ttyc0",
+              "deci_coredump",
+              "deci_mp4_mmc",
+              "deci_mp4_ioc",
+              "dldbg",
+              "full",
+              "null",
+              "zero",
+              "deci_stdin",
+              "rootparam",
+              "hdmi",
+              "exthdd",
+              "transactionid.ctl",
+              "crepo",
+              "cloudsd2",
+              "dngl",
+              "evlg0",
+              "evlg1",
+              "pfsmgr",
+              "otpaccess",
+              "manuauth",
+              "m2.ctl",
+              "hmd2_cmd",
+              "hmd2_imu",
+              "hmd2_dfu",
+              "hmd2_log",
+              "hmd2_reloc",
+              "hmd2_track",
+              "hmd2_leddet",
+              "hmd2_image",
+              "hmd2_gen_data",
+              "hmd2_slam_trace",
+              "hmd2_gaze",
+              "ctty"
+            ],
+            "truncated": true
+          }
+        ]
+      },
+      "error": null,
+      "artifacts": {
+        "payload.elf": "0b0a278fc1df88858ae083657df1c3a615aafc3b7b15711934642d8c50349c73",
+        "stdout.bin": "1975ad67cb80e2c0ac4fa9d964e0d1433d0d6e574fe2c34caf295898172521d5",
+        "stdout.txt": "1975ad67cb80e2c0ac4fa9d964e0d1433d0d6e574fe2c34caf295898172521d5",
+        "run.json": "a7f54bd3b9459765c0c0d3eb8ea8d3bc3b0392a9a86906dbcf64ef706f89a775",
+        "build.json": "4e5559093de4bdc3c6e1db405fd5e8129e6406536cc117332ee74d4362f5e8e4"
+      }
+    },
+    {
+      "directory": "results/native-disk-info-2026-11-08-run1",
+      "elf_sha256": "c3578ed1cd0c5b284f3a60a21fec4863a4dfc876616ce2a93c91724f52d45d81",
+      "transport_status": "error",
+      "result": null,
+      "error": "timed out",
+      "artifacts": {
+        "payload.elf": "c3578ed1cd0c5b284f3a60a21fec4863a4dfc876616ce2a93c91724f52d45d81",
+        "stdout.bin": "8b9bbf40641e8c1a12c585a20366b443001f4c0b0bb87ee83ab88023af5df155",
+        "stdout.txt": "8b9bbf40641e8c1a12c585a20366b443001f4c0b0bb87ee83ab88023af5df155",
+        "run.json": "eb36aab57ac56e21367a3901164fc8ec40135d45bab1ec904eca2f9202a1350b"
+      }
+    },
+    {
+      "directory": "results/native-disk-info-2026-11-08-run2",
+      "elf_sha256": "1eb7b50f61ed22da47497e8bbd7a9e4dcad6c6ae1e3769622cd7c9a4d6e41ab4",
+      "transport_status": "ok",
+      "result": {
+        "schema": "strata-native-disk-info-v1",
+        "status": "ok",
+        "read_only": true,
+        "devices": [
+          {
+            "path": "/dev/ssd1.user",
+            "open_errno": 13
+          },
+          {
+            "path": "/dev/ssd1.system",
+            "open_errno": 13
+          },
+          {
+            "path": "/dev/ssd1",
+            "open_errno": 13
+          }
+        ]
+      },
+      "error": null,
+      "artifacts": {
+        "payload.elf": "1eb7b50f61ed22da47497e8bbd7a9e4dcad6c6ae1e3769622cd7c9a4d6e41ab4",
+        "stdout.bin": "c1001a3867f106bc1bc7fdd4a9d0b074d76e74f6ff3939b78f6d515ab8306765",
+        "stdout.txt": "c1001a3867f106bc1bc7fdd4a9d0b074d76e74f6ff3939b78f6d515ab8306765",
+        "run.json": "459ccf61503e27579c247ce47a2b9d4c9dd863923366cff0b84a641190790694",
+        "build.json": "1e270aba76be5ae33707d67c9222c0a99f27c7eafcc03ea6d938b15bc817edeb"
+      }
+    },
+    {
+      "directory": "results/native-model-discovery-2026-11-08-run1",
+      "elf_sha256": "f3282db8089a0def9cfb76a9b17a8cf30c3f11627cd4db6433895df4747d06be",
+      "transport_status": "ok",
+      "result": {
+        "schema": "strata-native-model-check-v1",
+        "status": "ok",
+        "operation": "discover-model",
+        "inference_available": false,
+        "generated_tokens": 0,
+        "detail": {
+          "root": "/mnt/ext1",
+          "directories": 9,
+          "entries": 10,
+          "errors": 0,
+          "truncated": false,
+          "model_files": []
+        }
+      },
+      "error": null,
+      "artifacts": {
+        "payload.elf": "f3282db8089a0def9cfb76a9b17a8cf30c3f11627cd4db6433895df4747d06be",
+        "stdout.bin": "df461e1f701938b722c7296b497dfff3d4dd1a566c044a5502d12e64cc144a46",
+        "stdout.txt": "df461e1f701938b722c7296b497dfff3d4dd1a566c044a5502d12e64cc144a46",
+        "run.json": "f899995ec30f41e4cb4c8b248dbcb4cfded96b4b8fc963df96b3beba81cd8e6a"
+      }
+    },
+    {
+      "directory": "results/native-model-discovery-2026-11-08-run2",
+      "elf_sha256": "bbcb1e717db47e0a31ee237735dba3158ffc1ae8eb6f99f92894ed7661e208c9",
+      "transport_status": "ok",
+      "result": {
+        "schema": "strata-native-model-check-v1",
+        "status": "ok",
+        "operation": "discover-model",
+        "inference_available": false,
+        "generated_tokens": 0,
+        "detail": {
+          "root": "/mnt/ext1",
+          "directories": 6,
+          "entries": 6,
+          "errors": 0,
+          "truncated": false,
+          "excluded_project_fixtures": true,
+          "model_files": []
+        }
+      },
+      "error": null,
+      "artifacts": {
+        "payload.elf": "bbcb1e717db47e0a31ee237735dba3158ffc1ae8eb6f99f92894ed7661e208c9",
+        "stdout.bin": "fc1d34bbe7bbe96ef59739a773d3ea360aa3d360be99bf999cbb9d352479aef8",
+        "stdout.txt": "fc1d34bbe7bbe96ef59739a773d3ea360aa3d360be99bf999cbb9d352479aef8",
+        "run.json": "6d460fa07085457fdaf93bf5adb408929a343dd12a8570953727fc60b1f0a85c",
+        "build.json": "78de99556281f0a112f43193bc33b911739d7157219a401c105e4b10cb1b1dd9"
+      }
+    },
+    {
+      "directory": "results/native-strata-reader-2026-11-08-run1",
+      "elf_sha256": "d5a64b52010ecaa12e8bbbe4ed03668dbedba3e4135972b7bbe038fe45fb62da",
+      "transport_status": "ok",
+      "result": {
+        "schema": "strata-native-model-check-v1",
+        "status": "ok",
+        "operation": "synthetic-reader-self-test",
+        "inference_available": false,
+        "generated_tokens": 0,
+        "detail": {
+          "architecture": "qwen4exp",
+          "geometry_error": "missing qwen4exp.block_count",
+          "target_metadata_matches": false,
+          "shards": [
+            {
+              "path": "/mnt/ext1/strata-native/gguf-reader-diagnostic-v1.gguf",
+              "file_bytes": 238,
+              "tensors": 1
+            }
+          ],
+          "total_file_bytes": 238,
+          "validated_tensor_spans": 1,
+          "iq3_s_tensors": 1,
+          "sample_bytes": 2,
+          "sample_fnv1a64": "8512007b5056fc4",
+          "types": {
+            "IQ3_S": 1
+          }
+        }
+      },
+      "error": null,
+      "artifacts": {
+        "payload.elf": "d5a64b52010ecaa12e8bbbe4ed03668dbedba3e4135972b7bbe038fe45fb62da",
+        "stdout.bin": "af9a192f6226b6bf1e5ac63382305d1ff2bbe57ab30265dfb1849025f3bbfc61",
+        "stdout.txt": "af9a192f6226b6bf1e5ac63382305d1ff2bbe57ab30265dfb1849025f3bbfc61",
+        "run.json": "e366bb66ae106b2c5eb188f37e0d9ae47b91b518141cbb379cfea130c9d26c54",
+        "build.json": "6d2d8dd260b36fb4b57dd9a7e4f4ed8ad010625f0aa859f082eb645e8028e71b"
+      }
+    },
+    {
+      "directory": "results/native-strata-reader-2026-11-08-run2",
+      "elf_sha256": "44f8a861e60ea3e5c8345817c9a90e6854d71a234eec133e66876ff824a41b4b",
+      "transport_status": "ok",
+      "result": {
+        "schema": "strata-native-model-check-v1",
+        "status": "ok",
+        "operation": "inspect-model",
+        "inference_available": false,
+        "generated_tokens": 0,
+        "detail": {
+          "architecture": "qwen4exp",
+          "geometry_error": "missing qwen4exp.block_count",
+          "target_metadata_matches": false,
+          "shards": [
+            {
+              "path": "/mnt/ext1/strata-native/gguf-reader-diagnostic-v1.gguf",
+              "file_bytes": 238,
+              "tensors": 1
+            }
+          ],
+          "total_file_bytes": 238,
+          "validated_tensor_spans": 1,
+          "iq3_s_tensors": 1,
+          "sample_bytes": 2,
+          "sample_fnv1a64": "8512007b5056fc4",
+          "types": {
+            "IQ3_S": 1
+          }
+        }
+      },
+      "error": null,
+      "artifacts": {
+        "payload.elf": "44f8a861e60ea3e5c8345817c9a90e6854d71a234eec133e66876ff824a41b4b",
+        "stdout.bin": "f30ea1a5db2f5f6da71aebcdc9138d68a25527c7ef8b81dadf31a515b825d745",
+        "stdout.txt": "f30ea1a5db2f5f6da71aebcdc9138d68a25527c7ef8b81dadf31a515b825d745",
+        "run.json": "0673c3c9ddc04cc971569c10fba3e580ebd7525af5f9e9214a052aaf5f93a443",
+        "build.json": "526140317ec3604bb815a2a7d89a8ff739c85fd49e6f1f7b0174d68385c8152f"
+      }
+    }
+  ],
+  "host_checks": [
+    {
+      "configuration": "GCC Release",
+      "ctest_suites_passed": 4,
+      "reader_checks_passed": 8,
+      "log": "build/Testing/Temporary/LastTest.log",
+      "log_sha256": "433e31388f2c4afafb8276e91e7163b32f46842d3b08d5e47af8d6818f019202"
+    },
+    {
+      "configuration": "Clang Release",
+      "ctest_suites_passed": 4,
+      "reader_checks_passed": 8,
+      "log": "build-clang/Testing/Temporary/LastTest.log",
+      "log_sha256": "7a4462b21466a858390c03920f43f58f01e92abf51517b97d4d5e346ed3c3101"
+    },
+    {
+      "configuration": "GCC ASan/UBSan Debug",
+      "ctest_suites_passed": 4,
+      "reader_checks_passed": 8,
+      "log": "build-sanitize/Testing/Temporary/LastTest.log",
+      "log_sha256": "d655746fee273b91f42b18e83c1849a619d2dd51eb8b070bb858c6412b2f25cc"
+    }
+  ],
+  "source_sha256": {
+    "CMakeLists.txt": "820541b60b7de833acfa63ff81cbb70fee22286893bd08d2767ba6972cec6580",
+    "src/model_check.cpp": "677f969da54fc517cadd16f1dc6479cd09bb48460a57fc285d01a8ac292567e8",
+    "src/native_info.c": "c03729e776af75d769196e3e2dc6610a2e958b8a7e8089fd4099b10811b962c4",
+    "src/native_disk_info.c": "b1e7603179c96d04a76cbb021af282eaf5b48ae8f383e21d5712421bb5b94d3d",
+    "tools/build_payloads.py": "9cd20a79ee6eb72155a145ca8a373a361e3e6aee84b3b226d5bf39856259cdaa",
+    "tests/test_model_check.py": "71363838d750f936bc63e068211bfb2652b284f6cb183e1bccb5e009f7c8d850"
+  },
+  "actual_model_found": false,
+  "actual_model_loaded": false,
+  "actual_generated_tokens": 0,
+  "native_gpu_backend_implemented": false,
+  "new_console_data": [
+    {
+      "path": "/mnt/ext1/strata-native/gguf-reader-diagnostic-v1.gguf",
+      "bytes": 238,
+      "synthetic": true
+    }
+  ],
+  "limits": [
+    "No native title, full-model mapping, tensor arithmetic or inference qualification",
+    "No prefill or decode speed measurement",
+    "Raw /dev/nvme1ns1 attempt timed out before an open outcome; remote termination unconfirmed",
+    "All three logical M.2 device opens returned EACCES; partition layout remains unverified",
+    "Native mounted M.2 discovery found no actual model files; does not establish loss of Linux files",
+    "The geometry error in the diagnostic file is expected: missing qwen4exp.block_count",
+    "No simultaneous-SSD workload run in this phase",
+    "Linux engine files, model files, partitions, firmware and boot settings untouched by this work"
+  ]
+}

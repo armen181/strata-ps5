@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: MIT
+// Q/K L2 normalization, raw V, softplus decay and sigmoid update gates.
+#version 450
+layout(local_size_x=64) in;
+layout(set=0,binding=0,std430) readonly buffer Conv { float x[]; };
+layout(set=0,binding=1,std430) readonly buffer Projections { float gates[]; };
+layout(set=0,binding=2,std430) writeonly buffer Output { float y[]; };
+layout(set=0,binding=3,std430) readonly buffer Parameters { float param[]; };
+layout(push_constant,std430) uniform Params {
+    uint width, rows, tokens, type, row_bytes, byte_offset, mode, experts;
+    uint out_rows, out_row_offset;
+    float epsilon;
+} p;
+shared float sums[64];
+void main() {
+    uint head=gl_WorkGroupID.x,t=gl_WorkGroupID.y,lane=gl_LocalInvocationID.x;
+    uint channels=(2*p.rows+p.experts)*p.width,stride=channels+2*p.experts;
+    float sum=0.0;
+    for (uint col=lane;col<p.width;col+=64) {
+        float v=x[t*channels+head*p.width+col];sum+=v*v;
+    }
+    sums[lane]=sum;barrier();
+    for (uint step=32;step>0;step>>=1) {
+        if (lane<step) sums[lane]+=sums[lane+step];barrier();
+    }
+    float scale=head<2*p.rows ? inversesqrt(sums[0]+p.epsilon) : 1.0;
+    for (uint col=lane;col<p.width;col+=64)
+        y[t*stride+head*p.width+col]=x[t*channels+head*p.width+col]*scale;
+    if (head>=2*p.rows && lane==0) {
+        uint hv=head-2*p.rows;
+        float a=gates[t*2*p.experts+hv]+param[hv];
+        // Correct the rounding of 1+exp(a). A plain log loses small negative
+        // tails; actual model decay magnitudes reach about 158.
+        float sp=a;
+        if (a<=20.0) {
+            float e=exp(a),u=1.0+e;
+            sp=u==1.0 ? e : log(u)*(e/(u-1.0));
+        }
+        y[t*stride+channels+hv]=sp*param[p.experts+hv];
+        y[t*stride+channels+p.experts+hv]=1.0/(1.0+exp(-gates[t*2*p.experts+p.experts+hv]));
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "preserved_hashes": {
+    "/data/build/q38-iq3s-tune5-20261106/df2-loan-build/strata": "db5a566765c0e031598d438499c9394b798395264b2561bb5c05054a14763683",
+    "/data/build/q38-iq3s-tune5-20261106/df2-loan-build/libstrata_engine.a": "cbac15109e002d3d1818466b8f584ddaecac5f1dc31e84a62c28847680ede16d",
+    "/data/build/q38-iq3s-tune5-20261106/dense-build-bf16-1024/libstrata_prefill.a": "266e75602045dc4bf23a194c5b8835a99f238e67e0a444ba40764c5a008f22ed",
+    "/data/build/Strata-q38-serve-20261104/build-hip-mmq-gfx1013/libstrata_mmq.a": "fa6fcccb8f7caa4df8ac8549837183a765cacd73d9c856b70b64e405199e3176",
+    "/data/build/Strata-q38-serve-20261104/build-hip-mmq-gfx1013/libstrata_kernels.a": "148600ed0825a7f0a542d46cbeac53debed6f8502b311bf1b5001ae91821c48b",
+    "/data/build/q38-iq3s-tune5-20261106/mmq-down-build/libstrata_mmq.a": "99fddb1aedd8e24467eadb36cfec4314d06d0e498f12cb810e5fbe53215d353d",
+    "/data/build/q38-iq3s-tune5-20261106/loan-chunk1024-build/generate.cpp.o": "2f0862d6ce8f198839dd542cdc8deb7cff8890d494de5bfdc675b4635ba9c99b"
+  },
+  "binary_sha256": "26ac3d4c57a5d877c2bd3a201c9468f9e735bb6b60e778c5f5a9739eef4ab572",
+  "backend": "HIP gfx1013 only",
+  "scope": "relink selected separately gated Tune5 libraries"
+}

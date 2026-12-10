@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: MIT
+#version 450
+layout(local_size_x = 64) in;
+layout(set=0,binding=0,std430) readonly buffer Input { float x[]; };
+layout(set=0,binding=1,std430) readonly buffer Weights { float w[]; };
+layout(set=0,binding=2,std430) writeonly buffer Output { float y[]; };
+layout(set=0,binding=3,std430) readonly buffer Reserved { uint unused[]; };
+layout(push_constant,std430) uniform Params {
+    uint width, rows, tokens, type, row_bytes, byte_offset, mode, experts;
+    uint out_rows, out_row_offset;
+    float epsilon;
+} p;
+shared float sums[64];
+void main() {
+    uint token = gl_WorkGroupID.x, lane = gl_LocalInvocationID.x;
+    if (token >= p.tokens) return;
+    float sum = 0.0;
+    for (uint col = lane; col < p.width; col += 64) {
+        float v = x[token * p.width + col]; sum += v * v;
+    }
+    sums[lane] = sum; barrier();
+    for (uint step = 32; step != 0; step >>= 1) {
+        if (lane < step) sums[lane] += sums[lane + step];
+        barrier();
+    }
+    float inv = inversesqrt(sums[0] / float(p.width) + p.epsilon);
+    for (uint col = lane; col < p.width; col += 64)
+        y[token * p.width + col] = x[token * p.width + col] * inv * w[col];
+}

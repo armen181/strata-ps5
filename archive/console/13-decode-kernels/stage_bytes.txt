@@ -1,0 +1,18 @@
+stage              kind  ms/win   MB/win   GB/s  formats (MB)
+hc-read0           gdn     3.05    476.3  156.2  BF16 474.8, F32 1.5
+q8+qkv gemv        gdn     7.00    710.7  101.5  Q6_K 473.1, Q5_K 180.2, Q4_K 29.5, IQ4_XS 27.9
+conv               gdn     0.23      5.9   25.6  F32 5.9
+ab                 gdn     0.69     17.7   25.6  BF16 17.7
+z (gate) gemv      gdn     4.21    379.2   90.1  Q6_K 180.6, Q4_K 88.5, IQ4_XS 66.8, Q5_K 43.3
+out-proj           gdn     3.25    444.0  136.6  Q6_K 374.2, Q5_K 43.3, Q4_K 26.5
+router+plan+bell   gdn     6.27    570.7   91.0  BF16 569.2, F32 1.5
+shared+quant       gdn     2.99    108.4   36.2  IQ4_NL 33.2, Q6_K 25.5, Q4_K 23.0, IQ4_XS 17.4, Q5_K 9.0, BF16 0.2  (off the critical path)
+hc-read0           qsa     0.88    158.8  180.4  BF16 158.3, F32 0.5
+q8+kv-idx          qsa     0.13      7.9   60.5  BF16 7.9
+k/v+norm-rope      qsa     0.51     25.1   49.2  Q6_K 22.6, Q5_K 1.8, IQ4_XS 0.7
+q+q-idx            qsa     3.05    293.2   96.1  Q6_K 129.0, Q5_K 64.9, IQ4_XS 50.1, BF16 31.5, Q4_K 17.7
+out-proj           qsa     1.10    150.8  137.1  Q6_K 141.9, Q4_K 8.8
+router+plan+bell   qsa     2.09    190.2   91.0  BF16 189.7, F32 0.5
+shared+quant       qsa     0.98     37.4   38.2  IQ4_NL 10.1, Q6_K 9.4, IQ4_XS 7.0, Q4_K 4.6, Q5_K 4.5, Q8_0 1.7, BF16 0.1  (off the critical path)
+head               top     4.31    534.6  124.0  Q6_K 521.5, BF16 13.1, F32 0.0
+total                     40.74   4110.6  100.9

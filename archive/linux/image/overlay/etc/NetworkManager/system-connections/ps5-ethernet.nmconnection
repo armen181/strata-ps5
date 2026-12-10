@@ -1,0 +1,16 @@
+[connection]
+id=PS5 Ethernet
+uuid=8f3c2b1e-7d4a-5c6b-9e0f-1a2b3c4d5e6f
+type=ethernet
+autoconnect=true
+autoconnect-priority=100
+
+[ethernet]
+wake-on-lan=0
+
+[ipv4]
+method=auto
+
+[ipv6]
+method=auto
+addr-gen-mode=stable-privacy

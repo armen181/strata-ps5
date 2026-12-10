@@ -1,0 +1,15 @@
+{
+  "preserved_hashes": {
+    "/data/build/q38-iq3s-tune5-20261106/tail-build/strata": "eacb7af0337296f472196c0ad7c4e75f361afb1fc51d8e50f183863f5024b26f",
+    "/data/build/q38-iq3s-tune5-20261106/tail-build/libstrata_engine.a": "96ddc64a1eba664a2d8241dd1af8cde4186353e25bf9427099913b6135c47937",
+    "/data/build/q38-iq3s-20261106/small-stage-build/verify.cpp": "decbd4e8e6305064b7aa0e33f63537c15889265dfe42f8f444992681e14e9cd2",
+    "/data/build/Strata-q38-serve-20261104/build-hip-mmq-gfx1013/libstrata_kernels.a": "148600ed0825a7f0a542d46cbeac53debed6f8502b311bf1b5001ae91821c48b",
+    "/data/build/Strata-q38-serve-20261104/build-hip-mmq-gfx1013/libstrata_mmq.a": "fa6fcccb8f7caa4df8ac8549837183a765cacd73d9c856b70b64e405199e3176",
+    "/data/build/q38-iq3s-tune2-20261106/lm-build-v3/libstrata_prefill.a": "692266312c20885b5abd4424080da66c5a38baf89dfe842d0299f0e222265d0f"
+  },
+  "binary_sha256": "4311c66ff0f5c7d03a472696299ec7d2896b070b363d875d1431c13f08f8c0d0",
+  "scope": "PR3545 weighted entry cap, opt-in; existing bounded window and overlap tail path",
+  "prefill_unchanged": true,
+  "backend": "HIP gfx1013 only; CUDA/SYCL not built",
+  "quality": "approximate speculative tail; no target-equivalence claim"
+}

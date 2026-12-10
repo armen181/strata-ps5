@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: MIT
+// QSA per-head RMS normalization + partial NeoX RoPE.
+// binding0: input rows with stride row_bytes
+// binding1: gamma [width]
+// binding2: output rows with stride width
+#version 450
+layout(local_size_x = 64) in;
+layout(set=0,binding=0,std430) readonly buffer Input { float x[]; };
+layout(set=0,binding=1,std430) readonly buffer Gamma { float gamma[]; };
+layout(set=0,binding=2,std430) writeonly buffer Output { float y[]; };
+layout(set=0,binding=3,std430) readonly buffer Reserved { uint unused[]; };
+layout(push_constant,std430) uniform Params {
+    uint width, rows, tokens, type, row_bytes, byte_offset, mode, experts;
+    uint out_rows, out_row_offset;
+    float epsilon;
+} p;
+// out_rows carries the float bit pattern of log2(rope_base). width <= 1024.
+shared float row[1024];
+shared float reduce_values[64];
+
+void main() {
+    const uint head = gl_WorkGroupID.x;
+    const uint lane = gl_LocalInvocationID.x;
+    if (head >= p.rows) return;
+    const uint dim = p.width;
+    const uint input_base = p.byte_offset + head * p.row_bytes;
+    const uint output_base = head * dim;
+    float local_sum = 0.0;
+    for (uint d = lane; d < dim; d += 64u) {
+        const float v = x[input_base + d];
+        local_sum += v * v;
+    }
+    reduce_values[lane] = local_sum;
+    barrier();
+    for (uint step = 32u; step != 0u; step >>= 1) {
+        if (lane < step) reduce_values[lane] += reduce_values[lane + step];
+        barrier();
+    }
+    const float inv = 1.0 / sqrt(reduce_values[0] / float(dim) + p.epsilon);
+    for (uint d = lane; d < dim; d += 64u) row[d] = x[input_base + d] * inv * gamma[d];
+    barrier();
+    // exp2(-log2base * 2d/rotated)
+    const float log2base = uintBitsToFloat(p.out_rows);
+    const uint half_rot = p.type / 2u;
+    for (uint d = lane; d < dim; d += 64u) {
+        if (d < p.type) {
+            const uint pair = d < half_rot ? d : d - half_rot;
+            const float angle = float(p.experts) * exp2(-log2base * (2.0 * float(pair) / float(p.type)));
+            const float c = cos(angle), s = sin(angle);
+            const float a = row[pair], b = row[pair + half_rot];
+            y[output_base + d] = d < half_rot ? a * c - b * s : a * s + b * c;
+        } else {
+            y[output_base + d] = row[d];
+        }
+    }
+}

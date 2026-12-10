@@ -1,0 +1,147 @@
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c b/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
+index e1689b3..8826fb8 100644
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
+@@ -1373,6 +1373,14 @@ static int kfd_ioctl_map_memory_to_gpu(struct file *filep,
+ 		if (WARN_ON_ONCE(!peer_pdd))
+ 			continue;
+ 		kfd_flush_tlb(peer_pdd);
++		/* No p->mutex or DQM mutex is held at this map-side call site. */
++		{
++			int flush_err = kfd_ps5_gfx1013_flush_by_runlist(
++				peer_pdd->dev, KFD_PS5_GFX1013_FLUSH_MAP);
++
++			if (flush_err && !err)
++				err = flush_err;
++		}
+ 	}
+ 	kfree(devices_arr);
+ 
+@@ -1460,6 +1468,11 @@ static int kfd_ioctl_unmap_memory_from_gpu(struct file *filep,
+ 			continue;
+ 		if (flush_tlb)
+ 			kfd_flush_tlb(peer_pdd);
++		/* p->mutex -> DQM mutex, matching the existing queue-create order. */
++		err = kfd_ps5_gfx1013_flush_by_runlist(
++			peer_pdd->dev, KFD_PS5_GFX1013_FLUSH_UNMAP);
++		if (err)
++			goto sync_memory_failed;
+ 
+ 		/* Remove dma mapping after tlb flush to avoid IO_PAGE_FAULT */
+ 		err = amdgpu_amdkfd_gpuvm_dmaunmap_mem(mem, peer_pdd->drm_priv);
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+index 6713767..35c042d 100644
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -24,6 +24,7 @@
+ 
+ #include <linux/ratelimit.h>
+ #include <linux/printk.h>
++#include <linux/module.h>
+ #include <linux/slab.h>
+ #include <linux/list.h>
+ #include <linux/types.h>
+@@ -2656,6 +2657,52 @@ static int execute_queues_cpsch(struct device_queue_manager *dqm,
+ 	return retval;
+ }
+ 
++/* Experimental PS5/gfx1013 counterpart of the BC-250 runlist workaround.
++ * PASID scans can find no VMID under HWS, leaving stale translations behind.
++ * Rebuilding the runlist asks the firmware to preempt queues and reassign VMIDs.
++ *
++ * Opt-in, fixed at module load: 1=unmap, 2=map, 3=both. This helper takes the DQM
++ * mutex. Never call it from kfd_flush_tlb(): some callers already hold that
++ * mutex. The explicit ioctl/SVM call sites below do not hold it.
++ * Mechanism: GabriWar/bc250-rocm-working; SVM/map extension: akandr/bc250-rocm.
++ */
++static unsigned int ps5_gfx1013_runlist_flush;
++module_param(ps5_gfx1013_runlist_flush, uint, 0444);
++MODULE_PARM_DESC(ps5_gfx1013_runlist_flush,
++	"PS5 13fc/gfx1013: runlist TLB workaround, 1=unmap 2=map 3=both (default 0)");
++
++int kfd_ps5_gfx1013_flush_by_runlist(struct kfd_node *dev, unsigned int site)
++{
++	struct device_queue_manager *dqm;
++	int r;
++
++	if (!(READ_ONCE(ps5_gfx1013_runlist_flush) & site) ||
++	    !dev || !dev->adev || !dev->adev->pdev)
++		return 0;
++	if (dev->adev->pdev->device != 0x13FC ||
++	    amdgpu_ip_version(dev->adev, GC_HWIP, 0) != IP_VERSION(10, 1, 3))
++		return 0;
++
++	dqm = dev->dqm;
++	if (!dqm || dqm->sched_policy == KFD_SCHED_POLICY_NO_HWS ||
++	    dev->kfd->shared_resources.enable_mes)
++		return 0;
++
++	lockdep_assert_not_held(&dqm->lock_hidden);
++	dqm_lock(dqm);
++	if (dqm->is_hws_hang)
++		r = -EIO;
++	else
++		r = execute_queues_cpsch(dqm,
++			KFD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0,
++			USE_DEFAULT_GRACE_PERIOD);
++	dqm_unlock(dqm);
++	if (r)
++		dev_err_ratelimited(dev->adev->dev,
++			"PS5 gfx1013: runlist TLB rebuild failed (%d)\n", r);
++	return r;
++}
++
+ static int wait_on_destroy_queue(struct device_queue_manager *dqm,
+ 				 struct queue *q)
+ {
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.h b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.h
+index 641b8ad..2787c44 100644
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.h
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.h
+@@ -34,6 +34,12 @@
+ 
+ #define VMID_NUM 16
+ 
++#define KFD_PS5_GFX1013_FLUSH_UNMAP 1U
++#define KFD_PS5_GFX1013_FLUSH_MAP 2U
++
++/* Takes the DQM mutex. Call only from the explicit ioctl/SVM mapping sites. */
++int kfd_ps5_gfx1013_flush_by_runlist(struct kfd_node *dev, unsigned int site);
++
+ #define KFD_MES_PROCESS_QUANTUM		100000
+ #define KFD_MES_GANG_QUANTUM		10000
+ 
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_svm.c b/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
+index 0900bb2..953b94a 100644
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
+@@ -36,6 +36,7 @@
+ #include "amdgpu_reset.h"
+ #include "kfd_priv.h"
+ #include "kfd_svm.h"
++#include "kfd_device_queue_manager.h"
+ #include "kfd_migrate.h"
+ #include "kfd_smi_events.h"
+ 
+@@ -1425,6 +1426,10 @@ svm_range_unmap_from_gpus(struct svm_range *prange, unsigned long start,
+ 				break;
+ 		}
+ 		kfd_flush_tlb(pdd);
++		r = kfd_ps5_gfx1013_flush_by_runlist(pdd->dev,
++					       KFD_PS5_GFX1013_FLUSH_UNMAP);
++		if (r)
++			break;
+ 	}
+ 
+ 	return r;
+@@ -1572,6 +1577,10 @@ svm_range_map_to_gpus(struct svm_range *prange, unsigned long offset,
+ 		}
+ 
+ 		kfd_flush_tlb(pdd);
++		r = kfd_ps5_gfx1013_flush_by_runlist(pdd->dev,
++					       KFD_PS5_GFX1013_FLUSH_MAP);
++		if (r)
++			break;
+ 	}
+ 
+ 	return r;

@@ -1,0 +1,16 @@
+{
+  "preserved_hashes": {
+    "/data/build/q38-iq3s-20261106/small-stage-build/strata": "0a722c96f849f35a5ad6b8a8d35ce30e6d0b15afa63f46047f9cf979fbbcb74d",
+    "/data/build/q38-iq3s-20261106/small-stage-build/libstrata_engine.a": "46e7b6d647f29c024658e9721acbc1eaced625961a06a6044d430b066f8fc59b",
+    "/data/build/q38-coder-tune4-20261106/stager-build/libstrata_prefill.a": "96652f3e7d701e63faa148d9e1a145b4a7c3cbed15e58ba9af3a62b61b101014",
+    "/data/build/Strata-q38-serve-20261104/build-hip-mmq-gfx1013/libstrata_kernels.a": "148600ed0825a7f0a542d46cbeac53debed6f8502b311bf1b5001ae91821c48b",
+    "/data/build/Strata-q38-serve-20261104/build-hip-mmq-gfx1013/libstrata_mmq.a": "fa6fcccb8f7caa4df8ac8549837183a765cacd73d9c856b70b64e405199e3176"
+  },
+  "binary_sha256": "fb2b9733be09649b87ea8ca4bcdb1037bb95f271a0ba55875702ebfca55dff63",
+  "change": "existing frozen HIP layer-major implementation; explicit PS5 admission guards; layer-major groups/table price respect opt-in small-scratch group_cap",
+  "arithmetic_changed_by_patch": false,
+  "kernels_unchanged": true,
+  "class_layout_unchanged": true,
+  "qualification": "layer-major itself changes FP32 accumulation/grouping; GPU functional validation pending",
+  "backend_built": "HIP gfx1013 only; CUDA/SYCL not built"
+}

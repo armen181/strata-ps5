@@ -1,0 +1,13 @@
+ESP bzImage     13,116,416 bytes  7076f1d43d5943d76747ceeff813c60f5126896130cf571ec2599b8720912895
+ESP initrd.img  28,234,328 bytes  6d8edc57ab04409e7dfc0c53ce023e3f34d13c2700c66c9206a072473e4fc537
+Root /boot/vmlinuz-7.2.3          7076f1d43d5943d76747ceeff813c60f5126896130cf571ec2599b8720912895
+Root /boot/initrd.img-7.2.3       6d8edc57ab04409e7dfc0c53ce023e3f34d13c2700c66c9206a072473e4fc537
+
+The root initrd was regenerated during the package phase by initramfs-tools;
+the source image's known-good initrd was restored from the ESP afterwards, so
+the ESP and the root now carry the same bytes again.
+
+ESP cmdline:
+root=LABEL=ubuntu2604 rw rootwait console=ttyTitania0 console=tty0 video=DP-1:1920x1080@60 mitigations=off idle=halt preempt=full amdgpu.gttsize=13200
+
+ESP vram.txt: 0x20000000

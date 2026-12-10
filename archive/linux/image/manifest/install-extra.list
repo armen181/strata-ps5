@@ -1,0 +1,16 @@
+network-manager
+network-manager-config-connectivity-ubuntu
+apt-utils
+python3-numpy
+curl
+rsync
+iputils-ping
+wget
+netcat-openbsd
+nvme-cli
+smartmontools
+lm-sensors
+lshw
+htop
+dmidecode
+vulkan-tools

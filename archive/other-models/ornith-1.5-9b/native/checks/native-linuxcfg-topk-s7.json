@@ -1,0 +1,42 @@
+{
+ "result": {
+  "label": "native-linuxcfg-topk-s7",
+  "prompt_tokens": 8192,
+  "prompt_n": 8192,
+  "prefill_tps": 455.6,
+  "gen_tokens": 1000,
+  "decode_tps": 49.39,
+  "draft_n": null,
+  "draft_accepted": null,
+  "wall_s": 38.2,
+  "finish": "length",
+  "think_chars": 517,
+  "answer_chars": 2428,
+  "sha": "519efe37",
+  "seed": 7,
+  "rp": 1.05,
+  "min_p": 0.05,
+  "samplers": "top_k;penalties;dry;top_n_sigma;typ_p;top_p;min_p;xtc;temperature"
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 8192,
+  "prompt_ms": 17979.029,
+  "prompt_per_token_ms": 2.1947056884765623,
+  "prompt_per_second": 455.6419593071462,
+  "predicted_n": 1000,
+  "predicted_ms": 20228.753,
+  "predicted_per_token_ms": 20.249002002002,
+  "predicted_per_second": 49.38514993979115
+ },
+ "usage": {
+  "completion_tokens": 1000,
+  "prompt_tokens": 8192,
+  "total_tokens": 9192,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "reasoning": "The user has given me a task: write a complete, playable Snake game in a single HTML file. There's a bunch of reference records that are essentially noise/repetition (AMBER-9174 archive marker). The task is clear and self-contained.\n\nLet me just write the Snake game code. I don't need any tools for this - it's a code generation task.\n\nLet me write clean, complete HTML/CSS/JS for a Snake game with:\n- Canvas\n- Arrow-key/WASD controls\n- Food\n- Score\n- Game-over and restart\n\nI'll keep it self-contained in one file.\n",
+ "content": "Here is a complete, single-file Snake game.\n\n```html\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>Snake</title>\n<style>\n  :root { --bg: #10141b; --panel: #1a2029; --grid: #161c26; --snake: #58d68d; --food: #ff5d5d; }\n  * { box-sizing: border-box; }\n  body {\n    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;\n    background: var(--bg); color: #e6edf3; font-family: system-ui, sans-serif;\n  }\n  .wrap { text-align: center; padding: 20px; }\n  h1 { margin: 0 0 12px; letter-spacing: 2px; }\n  .hud { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 14px; color: #9fb0c3; }\n  .hud b { color: #e6edf3; }\n  canvas { background: var(--panel); border-radius: 10px; display: block; box-shadow: 0 8px 30px rgba(0,0,0,.4); }\n  .overlay {\n    position: fixed; inset: 0; background: rgba(8,11,15,.85); display: none;\n    align-items: center; justify-content: center; flex-direction: column; gap: 16px;\n  }\n  .overlay.show { display: flex; }\n  .overlay h2 { margin: 0; font-size: 34px; }\n  button {\n    background: var(--snake); color: #08100b; border: 0; padding: 12px 26px; font-size: 16px;\n    font-weight: 700; border-radius: 8px; cursor: pointer; letter-spacing: 1px;\n  }\n  button:hover { filter: brightness(1.1); }\n  .hint { color: #6c7a8c; font-size: 13px; margin-top: 14px; }\n</style>\n</head>\n<body>\n  <div class=\"wrap\">\n    <h1>SNAKE</h1>\n    <div class=\"hud\">\n      <div>Score: <b id=\"score\">0</b></div>\n      <div>Best: <b id=\"best\">0</b></div>\n    </div>\n    <canvas id=\"game\" width=\"400\" height=\"400\"></canvas>\n    <p class=\"hint\">Arrow keys or WASD to move \u00b7 Space to pause/restart</p>\n  </div>\n\n  <div class=\"overlay\" id=\"overlay\">\n    <h2 id=\"msg\">Game Over</h2>\n    <button id=\"restart\">Play again</button>\n  </div>\n\n<script>\n(() => {\n  const canvas = document.getElementById('game');\n  const ctx = canvas.getContext('2d');\n  const scoreEl = document.getElementById('score');\n  const bestEl = document.getElementById('best');\n  const overlay = document.getElementById('overlay');\n  const msgEl = document.getElementById('msg');\n  const restartBtn = document.getElementById('restart');\n\n  const GRID = 20;                 // cells per row/column\n  const CELL = canvas.width / GRID; // pixel size of a cell\n  const SPEED = 120;               // ms per step ("
+}

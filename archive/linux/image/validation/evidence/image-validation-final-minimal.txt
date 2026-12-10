@@ -1,0 +1,20 @@
+INFO  image strata-ps5-minimal.img, 6442450944 bytes, 6.00 GiB
+GPT: primary and backup headers valid, entries identical
+disk GUID: 6aae1637-16c8-459f-85f7-dc6c22e7faca
+p1: 0fc63daf-8483-4772-8e79-3d69d8477de4 first=1024000 last=12582878 name='primary'
+p2: c12a7328-f81f-11d2-ba4b-00a0c93ec93b first=2048 last=1023999 name='primary'
+layout: PASS
+ext4: uuid=3ec35dde-c387-4e5a-b814-18556300989b label='ubuntu2604' blocks=1444859 block_size=4096
+root filesystem: PASS
+PASS  ESP FAT filesystem readable
+PASS  ESP bzImage
+PASS  ESP initrd.img
+PASS  ESP cmdline.txt
+PASS  ESP vram.txt
+PASS  ESP kexec.sh
+PASS  ESP cmdline root label
+PASS  ESP cmdline console=ttyTitania0
+PASS  ESP cmdline amdgpu.gttsize=13200
+
+IMAGE VALIDATION: PASS
+e45eba87d6d5af62a1adef6b74119ca24add2bc35b7bb185a5a8655b3f9b7c1b  strata-ps5-minimal.img

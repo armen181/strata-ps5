@@ -1,0 +1,212 @@
+--- a/r3/tail-build/expert_source.cpp
++++ b/r4/tail-build/expert_source.cpp
+@@ -1596,7 +1596,10 @@
+     return true;
+ }
+ 
++void ps5_pred_ahead_stop(const void* src);   // STRATA_PS5_PRED_AHEAD (defined with the prefetch thread)
++
+ void FileExpertSource::close() {
++    ps5_pred_ahead_stop(this);   // STRATA_PS5_PRED_AHEAD: the prefetch thread ends before this source does
+     if (ps5_hot.owner==this) {
+         std::string e;
+         if (cudaDeviceSynchronize()!=cudaSuccess || !ps5_decode_hot(false,0,e)) {
+@@ -3863,12 +3866,190 @@
+     std::fprintf(stderr, "demand cache: fresh request resets frequency history; slot contents retained\n");
+ }
+ 
++// ---- STRATA_PS5_PRED_AHEAD=N (opt-in, 1..8; 09-overlap-design.md section 7): read ahead the experts of the GPU's
++// next-layer prediction.  While a layer waits for its missed experts, the window graph publishes the next layer's
++// top-10 per row from the partial residual (verify.cpp, Ps5Pred, variant 0).  A dedicated thread takes it at once and
++// hands up to N uncached experts to demand_predict: the reservations, joins and counters of the CPU predictor's
++// bounded read-ahead (STRATA_PS5_DEMAND_AHEAD), which therefore must not run beside it (CPU lookahead off).  The
++// serving thread never waits for this thread; it joins only a read in flight that it needs anyway.  Unset: nothing.
++bool ps5_pred_available(const void* verifier);
++uint64_t ps5_pred_window(const void* verifier);
++uint32_t ps5_pred_flag_b(const void* verifier);
++bool ps5_pred_newest(const void* verifier, uint64_t* gen, uint32_t* seq, int64_t* layer, int* n_tok,
++                     const int32_t** ids, const float** weights);
++namespace {
++enum PaRule { kPaRank2 = 0, kPaRank4 = 1, kPaWeight10 = 2 };
++struct PaState {
++    std::atomic<bool> quit{false};
++    bool tried = false;           // the serving thread's one start attempt
++    const void* src = nullptr;    // the source the thread reads for (set and cleared by the serving thread)
++    std::thread th;
++    std::atomic<uint64_t> seen{0}, empty{0}, issued{0}, dropped{0};
++    uint64_t windows = 0;         // demand_cache_window calls while the thread runs (under demand_mu_)
++    ~PaState() {
++        quit.store(true, std::memory_order_release);
++        if (th.joinable()) th.join();
++    }
++};
++PaState g_pa;
++int pa_limit() {
++    static const int n = [] {
++        const char* v = std::getenv("STRATA_PS5_PRED_AHEAD");
++        const int x = v != nullptr ? std::atoi(v) : 0;
++        return x >= 1 && x <= 8 ? x : 0;
++    }();
++    return n;
++}
++inline void pa_pause() {
++#if defined(__x86_64__) || defined(__i386__)
++    __builtin_ia32_pause();
++#else
++    std::this_thread::yield();
++#endif
++}
++const char* pa_rule_name(int rule) { return rule == kPaRank4 ? "rank4" : rule == kPaWeight10 ? "weight10" : "rank2"; }
++// The prediction's experts in read order: votes (10 - rank, summed over the group's rows), then best rank, then id;
++// only those the rule keeps (rank2: some row ranks it 0..2; rank4: 0..4; weight10: some row's weight >= 0.10) and the
++// GPU cache does not hold.  demand_predict then skips the ones the RAM cache holds and takes the first N.
++int pa_candidates(const int32_t* ids, const float* w, int n_tok, int64_t layer, const int32_t* host_res,
++                  int64_t n_expert, int rule, int32_t* out) {
++    int32_t ce[160], csc[160], cbr[160];
++    float cw[160];
++    int nc = 0;
++    for (int t = 0; t < n_tok && t < 16; ++t)
++        for (int j = 0; j < 10; ++j) {
++            const int32_t e = ids[t * 10 + j];
++            if (e < 0 || e >= n_expert) continue;
++            if (host_res != nullptr && host_res[(size_t) layer * (size_t) n_expert + (size_t) e] >= 0) continue;
++            int q = 0;
++            while (q < nc && ce[q] != e) ++q;
++            if (q == nc) {
++                if (nc == 160) continue;
++                ce[nc] = e; csc[nc] = 0; cbr[nc] = 99; cw[nc] = 0.0f; ++nc;
++            }
++            csc[q] += 10 - j;
++            cbr[q] = std::min<int32_t>(cbr[q], j);
++            cw[q] = std::max(cw[q], w[t * 10 + j]);
++        }
++    int ord[160], m = 0;
++    for (int q = 0; q < nc; ++q) {
++        const bool keep = rule == kPaRank4 ? cbr[q] <= 4 : rule == kPaWeight10 ? cw[q] >= 0.10f : cbr[q] <= 2;
++        if (keep) ord[m++] = q;
++    }
++    std::sort(ord, ord + m, [&](int a, int b) {
++        return csc[a] != csc[b] ? csc[a] > csc[b] : cbr[a] != cbr[b] ? cbr[a] < cbr[b] : ce[a] < ce[b];
++    });
++    for (int i = 0; i < m; ++i) out[i] = ce[ord[i]];
++    return m;
++}
++void pa_loop(ExpertSource* src, const void* verifier, const int32_t* host_res, int64_t n_expert, int limit, int rule,
++             bool after_b) {
++    strata::platform::name_this_thread("strata-predahead");
++    strata::aux_cpus::pin_current_thread();
++    uint64_t gen = 0;
++    uint32_t seq = 0;
++    auto active = std::chrono::steady_clock::now();
++    while (!g_pa.quit.load(std::memory_order_acquire)) {
++        int64_t layer = -1;
++        int n_tok = 0;
++        const int32_t* ids = nullptr;
++        const float* w = nullptr;
++        if (!ps5_pred_newest(verifier, &gen, &seq, &layer, &n_tok, &ids, &w)) {
++            // a window publishes one prediction about every 2 ms: spin while one is due, sleep between windows
++            if (std::chrono::steady_clock::now() - active < std::chrono::milliseconds(5)) pa_pause();
++            else std::this_thread::sleep_for(std::chrono::microseconds(100));
++            continue;
++        }
++        active = std::chrono::steady_clock::now();
++        g_pa.seen.fetch_add(1, std::memory_order_relaxed);
++        int32_t cand[160];
++        const int nc = pa_candidates(ids, w, n_tok, layer, host_res, n_expert, rule, cand);
++        if (nc == 0) {
++            g_pa.empty.fetch_add(1, std::memory_order_relaxed);
++            continue;
++        }
++        if (after_b)   // STRATA_PS5_PRED_AHEAD_ISSUE=afterB: wait until the publishing layer's own reads have landed
++            while (!g_pa.quit.load(std::memory_order_relaxed) && ps5_pred_flag_b(verifier) < seq &&
++                   ps5_pred_window(verifier) == gen)
++                pa_pause();
++        const uint64_t ticket = src->demand_prediction_ticket();
++        if (ps5_pred_window(verifier) != gen) {   // the window ended meanwhile: its prediction is stale
++            g_pa.dropped.fetch_add(1, std::memory_order_relaxed);
++            continue;
++        }
++        // Reserves at most `limit` of the uncached candidates and reads them on THIS thread's AIO context (blocking
++        // only this thread); refuses a stale ticket, a layer whose dispatch began, and a closed gate (the hot
++        // extension's transitions, STRATA_PS5_HOT_AHEAD=1).
++        src->demand_predict(layer, cand, (size_t) nc, ticket, (size_t) limit);
++        g_pa.issued.fetch_add(1, std::memory_order_relaxed);
++    }
++}
++void ps5_pred_ahead_report(uint64_t reads, uint64_t bytes, uint64_t used, uint64_t joined, uint64_t unused,
++                           uint64_t stale, double wait_us, bool failed) {
++    if (pa_limit() == 0 || g_pa.src == nullptr || ++g_pa.windows % 100 != 0) return;
++    std::fprintf(stderr, "strata ps5 pred ahead: %llu windows; reads=%llu (%.2f per window, %.2f GB) used=%llu (%.3f of "
++                         "the reads) joined=%llu unused_evictions=%llu stale=%llu wait_ms=%.3f failed=%d; predictions "
++                         "seen=%llu without a candidate=%llu issued=%llu dropped=%llu\n",
++                 (unsigned long long) g_pa.windows, (unsigned long long) reads, (double) reads / (double) g_pa.windows,
++                 (double) bytes / 1e9, (unsigned long long) used, reads ? (double) used / (double) reads : 0.0,
++                 (unsigned long long) joined, (unsigned long long) unused, (unsigned long long) stale, wait_us / 1000.0,
++                 (int) failed, (unsigned long long) g_pa.seen.load(), (unsigned long long) g_pa.empty.load(),
++                 (unsigned long long) g_pa.issued.load(), (unsigned long long) g_pa.dropped.load());
++}
++}  // namespace
++
++// The serving thread at each verify layer: starts the prefetch thread once, if every condition holds.
++void ps5_pred_ahead_start(ExpertDispatch& d) {
++    const int limit = pa_limit();
++    if (limit == 0 || g_pa.tried) return;
++    g_pa.tried = true;
++    const auto env_is = [](const char* name, const char* value) {
++        const char* v = std::getenv(name);
++        return v != nullptr && std::strcmp(v, value) == 0;
++    };
++    const char* why = nullptr;
++    if (d.plan == nullptr || !d.plan->demand_overlap || d.plan->pcie_mode != 1 || d.plan->ctx == nullptr || d.src == nullptr)
++        why = "it needs the PS5 demand overlap with direct aliases (STRATA_PS5_DEMAND_OVERLAP=1, --pcie-mode direct)";
++    else if (d.lookahead != nullptr)
++        why = "the CPU lookahead runs: set STRATA_LOOKAHEAD=0 (demand_predict takes one background owner)";
++    else if (env_is("STRATA_PS5_TAIL_COLD_ONLY", "1"))
++        why = "STRATA_PS5_TAIL_COLD_ONLY=1 makes the tail skip depend on the RAM cache: a read-ahead could change the output";
++    else if (env_is("STRATA_PS5_DEMAND_SPLIT", "1"))
++        why = "the demand split does not take joined predictions";
++    else if (!ps5_pred_available(d.plan->ctx))
++        why = "the window graph records no prediction (one verifier, no layer split; the variable must be set at start)";
++    if (why != nullptr) {
++        std::fprintf(stderr, "strata: STRATA_PS5_PRED_AHEAD=%d refused: %s\n", limit, why);
++        return;
++    }
++    const char* r = std::getenv("STRATA_PS5_PRED_AHEAD_RULE");
++    const int rule = r != nullptr && !std::strcmp(r, "rank4") ? kPaRank4
++                   : r != nullptr && !std::strcmp(r, "weight10") ? kPaWeight10 : kPaRank2;
++    if (r != nullptr && std::strcmp(r, pa_rule_name(rule)) != 0)
++        std::fprintf(stderr, "strata: STRATA_PS5_PRED_AHEAD_RULE=%s is not rank2, rank4 or weight10: rank2\n", r);
++    const bool after_b = env_is("STRATA_PS5_PRED_AHEAD_ISSUE", "afterB");
++    g_pa.src = d.src;
++    g_pa.th = std::thread(pa_loop, d.src, (const void*) d.plan->ctx, d.host_res, d.n_expert, limit, rule, after_b);
++    std::fprintf(stderr, "strata: STRATA_PS5_PRED_AHEAD=%d: a prefetch thread reads ahead the experts of the GPU's "
++                         "next-layer prediction (rule %s, issued %s) through demand_predict; outputs unchanged\n",
++                 limit, pa_rule_name(rule), after_b ? "after the layer's own reads" : "at once");
++}
++
++void ps5_pred_ahead_stop(const void* src) {
++    if (g_pa.src == nullptr || g_pa.src != src) return;
++    g_pa.quit.store(true, std::memory_order_release);
++    if (g_pa.th.joinable()) g_pa.th.join();
++    g_pa.src = nullptr;
++}
++
+ void FileExpertSource::demand_cache_window() {
+     if (!demand_active_) return;
+     std::unique_lock<std::mutex> lock(demand_mu_);
+     demand_ahead_cv_.wait(lock,[&]{return demand_ahead_pending_.empty();});
+     ++demand_ahead_ticket_; demand_ahead_layer_=-1;
+     demand_slots_.begin_window();
++    ps5_pred_ahead_report(demand_ahead_reads_, demand_ahead_bytes_, demand_ahead_used_, demand_ahead_joined_,
++                          demand_ahead_wasted_, demand_ahead_stale_, demand_ahead_wait_us_, demand_ahead_failed_);
+ }
+ 
+ void FileExpertSource::demand_cache_report() const {
+@@ -6024,6 +6205,7 @@
+                 d.host_res[(size_t)d.layers * (size_t)d.n_expert + (size_t)e] < 0 &&
+                 !(d.peer && d.peer->has(d.layers,e)) && !helper_holds(e)) demand_ids[demand_n++] = e;
+         }
++        ps5_pred_ahead_start(d);   // STRATA_PS5_PRED_AHEAD: starts the prefetch thread once
+         ps5_pred_score(d, ids, n_tok, k, demand_ids, demand_n);   // STRATA_PS5_PRED_DIAG: scoring only
+         if (d.plan->demand_overlap) {
+             GpuPlanSink& P = *d.plan;

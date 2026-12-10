@@ -1,0 +1,5 @@
+#!/bin/sh
+# PS5: the picture reader for the Qwen4 server. Linux stops this process first if RAM ever runs out (never the engine), and the
+# ROCm preload the reader needs is set here, for it alone (the server passes LD_PRELOAD="" so this script itself runs).
+echo 1000 > /proc/self/oom_score_adj 2>/dev/null
+exec env LD_PRELOAD=/opt/rocm/lib/librocroller.so.1 /data/build/q4/build-vision-hip-gfx1013/bin/strata-vision-hip "$@"

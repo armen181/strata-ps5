@@ -1,0 +1,430 @@
+{
+  "recorded_at": "2026-11-08T15:42:37.614854+04:00",
+  "scope": "native loader-payload identification and small verified storage/runtime checks; not GPU inference or sustained SSD benchmarks",
+  "console": {
+    "host": "<ps5-ip>",
+    "elf_loader_port": 9021,
+    "firmware": {
+      "result": 0,
+      "text": "13.590.001",
+      "version_hex": "0x13590001"
+    },
+    "uname": {
+      "result": 0,
+      "system": "FreeBSD",
+      "release": "0.0-prototype",
+      "machine": "amd64"
+    },
+    "payload_direct_pool_bytes": 0
+  },
+  "identification": {
+    "directory": "results/native-info-2026-11-08-run2",
+    "run_sha256": "73b05e5893d0cfa532c22faf622d7b06b5b4283e0a5393a59ffc74a06b7c15fa",
+    "stdout_sha256": "3ba66e39c5faad520852707cd03476c1cf497403dcd9d57b960cca8514dfbde3",
+    "retained_elf_sha256": "bf7ae5bceb744db4b77f7638ea175adc0f9ef17b22ec690e71689df028bb396f",
+    "selected_mounts": [
+      {
+        "path": "/user",
+        "source": "ssd0.user",
+        "type": "bfs",
+        "block_size": 65536,
+        "blocks": 10242047
+      },
+      {
+        "path": "/data",
+        "source": "/user/data",
+        "type": "nullfs",
+        "block_size": 65536,
+        "blocks": 10242047
+      },
+      {
+        "path": "/mnt/ext1",
+        "source": "/dev/ssd1.user",
+        "type": "bfs",
+        "block_size": 65536,
+        "blocks": 15261573
+      },
+      {
+        "path": "/mnt/original_m2",
+        "source": "/mnt/ext1",
+        "type": "nullfs",
+        "block_size": 65536,
+        "blocks": 15261573
+      }
+    ]
+  },
+  "native_replays": [
+    {
+      "directory": "results/native-replay-2026-11-08-run1",
+      "raw_run_sha256": "e43089966b788f30cb4a0c4e49bdd7f05a3f558bbcf2340b013c5d08ae5b4e83",
+      "stdout_sha256": "53ba87877d367c9c1e42bf7a102fffe4bfdf10ff4bc7b5e2fdaa1a60d6a05102",
+      "elf_sha256": "9896fa4eb8f2836cff27eaaa5d9c6f94c2d9f26cc3d58f473714cedf2afd71c3",
+      "retained_elf": null,
+      "source0": "/data/strata-native/fixture-v1-87/source.bin",
+      "source1": "/mnt/ext1/strata-native/fixture-v1-87/source.bin",
+      "cases": [
+        {
+          "placement": "single0",
+          "direct_requested": false,
+          "status": "ok",
+          "verified_requests": 64,
+          "logical_bytes": 4194304,
+          "read_bytes": 4194304,
+          "worker_buffer_bytes": 65536,
+          "overlapping_sources": 1,
+          "filesystem_ids": [
+            "687931143",
+            "0"
+          ],
+          "per_source_read_bytes": [
+            4194304,
+            0
+          ]
+        },
+        {
+          "placement": "single1",
+          "direct_requested": false,
+          "status": "ok",
+          "verified_requests": 64,
+          "logical_bytes": 4194304,
+          "read_bytes": 4194304,
+          "worker_buffer_bytes": 65536,
+          "overlapping_sources": 1,
+          "filesystem_ids": [
+            "687931143",
+            "0"
+          ],
+          "per_source_read_bytes": [
+            0,
+            4194304
+          ]
+        },
+        {
+          "placement": "balanced",
+          "direct_requested": false,
+          "status": "ok",
+          "verified_requests": 64,
+          "logical_bytes": 4194304,
+          "read_bytes": 4194304,
+          "worker_buffer_bytes": 131072,
+          "overlapping_sources": 2,
+          "filesystem_ids": [
+            "687931143",
+            "0"
+          ],
+          "per_source_read_bytes": [
+            2097152,
+            2097152
+          ]
+        },
+        {
+          "placement": "hash",
+          "direct_requested": false,
+          "status": "ok",
+          "verified_requests": 64,
+          "logical_bytes": 4194304,
+          "read_bytes": 4194304,
+          "worker_buffer_bytes": 131072,
+          "overlapping_sources": 2,
+          "filesystem_ids": [
+            "687931143",
+            "0"
+          ],
+          "per_source_read_bytes": [
+            2097152,
+            2097152
+          ]
+        },
+        {
+          "placement": "balanced",
+          "direct_requested": true,
+          "status": "ok",
+          "verified_requests": 64,
+          "logical_bytes": 4194304,
+          "read_bytes": 4325376,
+          "worker_buffer_bytes": 139264,
+          "overlapping_sources": 2,
+          "filesystem_ids": [
+            "687931143",
+            "0"
+          ],
+          "per_source_read_bytes": [
+            2097152,
+            2228224
+          ]
+        }
+      ]
+    },
+    {
+      "directory": "results/native-replay-2026-11-08-run2",
+      "raw_run_sha256": "a1d0478b950b4c41e0e4fe80d4fcf4940fab3c295404edacddf74682e498b453",
+      "stdout_sha256": "96369fea029794923438b4daee1b7cdb6a8b89234b67d3053a499c372ecf0362",
+      "elf_sha256": "79b2e083299eb4f4e3a1751d33351c1da21548241e549968c06c4f21a0ee2fba",
+      "retained_elf": "payload.elf",
+      "source0": "/data/strata-native/fixture-v1-88/source.bin",
+      "source1": "/mnt/ext1/strata-native/fixture-v1-88/source.bin",
+      "cases": [
+        {
+          "placement": "single0",
+          "direct_requested": false,
+          "status": "ok",
+          "verified_requests": 64,
+          "logical_bytes": 4194304,
+          "read_bytes": 4194304,
+          "worker_buffer_bytes": 65536,
+          "overlapping_sources": 1,
+          "filesystem_ids": [
+            "687931143",
+            "0"
+          ],
+          "per_source_read_bytes": [
+            4194304,
+            0
+          ]
+        },
+        {
+          "placement": "single1",
+          "direct_requested": false,
+          "status": "ok",
+          "verified_requests": 64,
+          "logical_bytes": 4194304,
+          "read_bytes": 4194304,
+          "worker_buffer_bytes": 65536,
+          "overlapping_sources": 1,
+          "filesystem_ids": [
+            "687931143",
+            "0"
+          ],
+          "per_source_read_bytes": [
+            0,
+            4194304
+          ]
+        },
+        {
+          "placement": "balanced",
+          "direct_requested": false,
+          "status": "ok",
+          "verified_requests": 64,
+          "logical_bytes": 4194304,
+          "read_bytes": 4194304,
+          "worker_buffer_bytes": 131072,
+          "overlapping_sources": 2,
+          "filesystem_ids": [
+            "687931143",
+            "0"
+          ],
+          "per_source_read_bytes": [
+            2097152,
+            2097152
+          ]
+        },
+        {
+          "placement": "hash",
+          "direct_requested": false,
+          "status": "ok",
+          "verified_requests": 64,
+          "logical_bytes": 4194304,
+          "read_bytes": 4194304,
+          "worker_buffer_bytes": 131072,
+          "overlapping_sources": 2,
+          "filesystem_ids": [
+            "687931143",
+            "0"
+          ],
+          "per_source_read_bytes": [
+            2097152,
+            2097152
+          ]
+        },
+        {
+          "placement": "balanced",
+          "direct_requested": true,
+          "status": "ok",
+          "verified_requests": 64,
+          "logical_bytes": 4194304,
+          "read_bytes": 4325376,
+          "worker_buffer_bytes": 139264,
+          "overlapping_sources": 2,
+          "filesystem_ids": [
+            "687931143",
+            "0"
+          ],
+          "per_source_read_bytes": [
+            2097152,
+            2228224
+          ]
+        }
+      ]
+    }
+  ],
+  "retained_console_fixture_total_bytes": 16777216,
+  "host_checks": [
+    {
+      "directory": "build",
+      "status": "passed",
+      "ctest_suites": 3,
+      "cli_checks": 12,
+      "loopback_transport_checks": 7,
+      "junit_sha256": "7020b1aa466a228b6afde0989f61aab82679e6ceff55da0df9244631f7c47d4e",
+      "log_sha256": "57a4f47a9a9f86ea6d16d7e81c92fe41859b7579ff3978ffe997e8f8eb3723e7"
+    },
+    {
+      "directory": "build-clang",
+      "status": "passed",
+      "ctest_suites": 3,
+      "cli_checks": 12,
+      "loopback_transport_checks": 7,
+      "junit_sha256": "172fd6e1d19a0c19907dfc332e69f194d0ba1f147c9395d865d4130f9d6e010f",
+      "log_sha256": "9521cd60c0009860954c792c45cb7ef52684b406b1d24e6b656fde241f999a88"
+    },
+    {
+      "directory": "build-sanitize",
+      "status": "passed",
+      "ctest_suites": 3,
+      "cli_checks": 12,
+      "loopback_transport_checks": 7,
+      "junit_sha256": "9b2e155fbf11cd4149d411eb4536c0f685ac8a2680567506930ca2167aa8a76a",
+      "log_sha256": "8e2a4ddd66b377195f3e5dac2701d798a1a402913f08f7bcebfc8e958373f483"
+    },
+    {
+      "directory": "build-thread-sanitize",
+      "status": "passed",
+      "ctest_suites": 3,
+      "cli_checks": 12,
+      "loopback_transport_checks": 7,
+      "junit_sha256": "b4cdb55aa9121e45b938913fc0f5f68a24be57c482b2ea69aca165bfa58b211c",
+      "log_sha256": "0694b156a772eb253b4c963876f9484675b54661687623a3c49edcc50256c37a"
+    }
+  ],
+  "source_inputs": [
+    {
+      "path": "CMakeLists.txt",
+      "sha256": "6c3509586e84630ec8fd54963ed9df8e5bcd04c093fc2d0bc1f75d88a27295dd"
+    },
+    {
+      "path": "cmake/ps5-toolchain.cmake",
+      "sha256": "b9a04ed244a32172ed9b3e9ca5547d59998e19b6aecb04d28cf5bf50df1d1be6"
+    },
+    {
+      "path": "include/ps5_native/replay.hpp",
+      "sha256": "f7e81eb31fc10b93edcf64feacae4d502881c782048c458f73c523584a40eee9"
+    },
+    {
+      "path": "src/main.cpp",
+      "sha256": "61a8f3eb3795482710ef4d12b87216a4f6e5d8fc1f853ab4e4700bfecc96b1c6"
+    },
+    {
+      "path": "src/native_info.c",
+      "sha256": "68d2639059a8027206852a04396cb5cb39b06cb534cc50cec9604423b3c05e2d"
+    },
+    {
+      "path": "src/native_replay.cpp",
+      "sha256": "f80f4e4bd305bdc5e18f1d9d3af8d6ed47ced7a5a0340d3bf2656d1fe09aec1b"
+    },
+    {
+      "path": "src/replay.cpp",
+      "sha256": "5cafa3d982b4458f5a5a3364a2cedf48f03a2bab1c00b4f8dc02446816717313"
+    },
+    {
+      "path": "tools/build_payloads.py",
+      "sha256": "16c2de32741f0721b7428fa925bfb8a0e68734e51d70debe609d1fd1cd29cc14"
+    },
+    {
+      "path": "tools/console.py",
+      "sha256": "15dfbf0c4357bddabcf5c8b42e9ce0c1ac8fcf4407cfd48cf7d8df971ae255b3"
+    },
+    {
+      "path": "tools/prepare_trace.py",
+      "sha256": "136ede9bda0c7a0b64ab83f05f8b8f0b47310535a8155b305a7fd9c19e32b036"
+    },
+    {
+      "path": "tools/setup_sdk.py",
+      "sha256": "4ad0b5a59460cab23e2e707af46d9cde1ee1f3e1b5696a1d9ae1a9b527cb61e4"
+    },
+    {
+      "path": "tests/test_cli.py",
+      "sha256": "17000cd5650810b095fa991da61c609fc2e777bcb951b3d4d914af57e3044df2"
+    },
+    {
+      "path": "tests/test_console.py",
+      "sha256": "7d5b0c6fd3bc169b8e699e58aa57cd4e679979ef8b60a4a057daa972b8b04718"
+    },
+    {
+      "path": "tests/test_replay.cpp",
+      "sha256": "a589adf0fb7c5a80ce6aacf8c74c0220f7284d4176f1184bb981e3551a8a937d"
+    }
+  ],
+  "build_receipts": {
+    "info": {
+      "schema": "strata-native-payload-build-v1",
+      "kind": "info",
+      "source": "src/native_info.c",
+      "source_sha256": "68d2639059a8027206852a04396cb5cb39b06cb534cc50cec9604423b3c05e2d",
+      "command": [
+        "<repo>/native/build-deps/ps5-payload-sdk/bin/prospero-clang",
+        "-std=c11",
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "<repo>/native/src/native_info.c",
+        "-o",
+        "<repo>/native/build-payloads/strata-native-info.elf"
+      ],
+      "elf": {
+        "bytes": 119384,
+        "sha256": "bf7ae5bceb744db4b77f7638ea175adc0f9ef17b22ec690e71689df028bb396f",
+        "type": 3,
+        "machine": 62
+      },
+      "deployed": false
+    },
+    "replay": {
+      "schema": "strata-native-payload-build-v1",
+      "kind": "replay",
+      "source": "src/native_replay.cpp",
+      "source_sha256": "f80f4e4bd305bdc5e18f1d9d3af8d6ed47ced7a5a0340d3bf2656d1fe09aec1b",
+      "command": [
+        "<repo>/native/build-deps/ps5-payload-sdk/bin/prospero-clang++",
+        "-std=c++17",
+        "-O2",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fexceptions",
+        "-fcxx-exceptions",
+        "-frtti",
+        "-DSTRATA_PS5_NATIVE_TARGET=1",
+        "-D_FILE_OFFSET_BITS=64",
+        "-I",
+        "<repo>/native/include",
+        "<repo>/native/src/native_replay.cpp",
+        "<repo>/native/build-ps5/libps5_native_storage.a",
+        "-o",
+        "<repo>/native/build-payloads/strata-native-replay.elf"
+      ],
+      "elf": {
+        "bytes": 1334912,
+        "sha256": "79b2e083299eb4f4e3a1751d33351c1da21548241e549968c06c4f21a0ee2fba",
+        "type": 3,
+        "machine": 62
+      },
+      "deployed": false,
+      "library_sha256": "5397957488af8a0d7658f50509f604d2c4bd9ab2eb60799752131d9b85afb4ff",
+      "public_header_sha256": "f7e81eb31fc10b93edcf64feacae4d502881c782048c458f73c523584a40eee9"
+    }
+  },
+  "unimplemented_or_unverified": [
+    "Native title link/package/launch and its direct-memory budget",
+    "GPU compute backend and IQ3_S operators",
+    "Model admission, context/KV/state and speculation",
+    "Existing Linux model files access from native OS",
+    "Sustained/cold-media dual-drive performance and actual inference speeds"
+  ],
+  "console_changes": [
+    "Created only /data/strata-native and /mnt/ext1/strata-native with fresh fixture-v1-87 and fixture-v1-88 subdirectories",
+    "Executed two read-only info payloads and two bounded replay payloads through the existing loader",
+    "No FTP/shell daemon, boot/partition/driver/clock/firmware changes"
+  ],
+  "failed_final_checks": []
+}

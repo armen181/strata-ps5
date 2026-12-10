@@ -1,0 +1,23 @@
+INFO  image ~/ps5-build/strata-ps5-final2.img, 21474836480 bytes, 20.00 GiB
+GPT: primary and backup headers valid, entries identical
+disk GUID: 6aae1637-16c8-459f-85f7-dc6c22e7faca
+p1: 0fc63daf-8483-4772-8e79-3d69d8477de4 first=1024000 last=41943006 name='primary'
+p2: c12a7328-f81f-11d2-ba4b-00a0c93ec93b first=2048 last=1023999 name='primary'
+layout: PASS
+ext4: uuid=3ec35dde-c387-4e5a-b814-18556300989b label='ubuntu2604' blocks=5114875 block_size=4096
+root filesystem: PASS
+PASS  ESP FAT filesystem readable
+PASS  ESP bzImage
+PASS  ESP initrd.img
+PASS  ESP cmdline.txt
+PASS  ESP vram.txt
+PASS  ESP kexec.sh
+PASS  ESP cmdline root label
+PASS  ESP cmdline console=ttyTitania0
+PASS  ESP cmdline amdgpu.gttsize=13200
+PASS  embedded root matches ~/ps5-build/root.ext4.new
+PASS  root partition tail is zero
+PASS  embedded ESP matches ~/ps5-build/esp-gtt.vfat
+
+IMAGE VALIDATION: PASS
+8d12ece6249f69d48d39267e283a2e71e08a02a75be397104d026db7ed2e04d0  ~/ps5-build/strata-ps5-final2.img

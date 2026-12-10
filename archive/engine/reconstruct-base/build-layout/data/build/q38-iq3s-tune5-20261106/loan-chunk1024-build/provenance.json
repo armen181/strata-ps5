@@ -1,0 +1,13 @@
+{
+  "preserved_hashes": {
+    "/data/build/q38-iq3s-tune5-20261106/df2-loan-build/strata": "db5a566765c0e031598d438499c9394b798395264b2561bb5c05054a14763683",
+    "/data/build/q38-iq3s-tune5-20261106/df2-loan-build/libstrata_engine.a": "cbac15109e002d3d1818466b8f584ddaecac5f1dc31e84a62c28847680ede16d",
+    "/data/build/q38-iq3s-tune5-20261106/df2-loan-build/generate.cpp.o": "6b40ef33f4670cdb34abdae58ce0f5637e3fc8239dcc7e625e1c3fd437044235",
+    "/data/build/q38-iq3s-tune5-20261106/dense-build-v2/libstrata_prefill.a": "97cd4875eb15a181d610e5bcb456bd0a655d476566538ba417caf6adbe18a23f",
+    "/data/build/Strata-q38-serve-20261104/build-hip-mmq-gfx1013/libstrata_kernels.a": "148600ed0825a7f0a542d46cbeac53debed6f8502b311bf1b5001ae91821c48b",
+    "/data/build/Strata-q38-serve-20261104/build-hip-mmq-gfx1013/libstrata_mmq.a": "fa6fcccb8f7caa4df8ac8549837183a765cacd73d9c856b70b64e405199e3176"
+  },
+  "binary_sha256": "fbad11b6779046caf4456e696686d26e42b547924f67ed5829cc7b738e6f7da4",
+  "backend": "HIP gfx1013 only",
+  "scope": "opt-in1024 owned chunk for4096..32768 inputs; default512; unchanged LM GTT/RAM/commit admission"
+}

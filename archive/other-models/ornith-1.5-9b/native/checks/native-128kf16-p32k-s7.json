@@ -1,0 +1,42 @@
+{
+ "result": {
+  "label": "native-128kf16-p32k-s7",
+  "prompt_tokens": 32768,
+  "prompt_n": 32768,
+  "prefill_tps": 362.1,
+  "gen_tokens": 256,
+  "decode_tps": 9.29,
+  "draft_n": null,
+  "draft_accepted": null,
+  "wall_s": 118.0,
+  "finish": "length",
+  "think_chars": 451,
+  "answer_chars": 521,
+  "sha": "7f5ca614",
+  "seed": 7,
+  "rp": 1.05,
+  "min_p": 0.05,
+  "samplers": "top_k;penalties;dry;top_n_sigma;typ_p;top_p;min_p;xtc;temperature"
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 32768,
+  "prompt_ms": 90488.125,
+  "prompt_per_token_ms": 2.7614784240722656,
+  "prompt_per_second": 362.12486445044584,
+  "predicted_n": 256,
+  "predicted_ms": 27434.746,
+  "predicted_per_token_ms": 107.58723921568627,
+  "predicted_per_second": 9.294782608885827
+ },
+ "usage": {
+  "completion_tokens": 256,
+  "prompt_tokens": 32768,
+  "total_tokens": 33024,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "reasoning": "The user has given me a large block of reference records (which appear to be filler/distractor content), but my actual task is clear: write a complete, playable Snake game in a single HTML file using canvas, arrow-key/WASD controls, food, score, game-over and restart. No external libraries, no build step.\n\nThe archive marker and records are irrelevant noise. I should ignore them and just produce the Snake game.\n\nLet me write clean, complete code.\n",
+ "content": "Here's a complete, self-contained Snake game. The archive records were irrelevant filler, so I ignored them and focused on your actual request.\n\n```html\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>Snake</title>\n<style>\n  * { box-sizing: border-box; }\n  body {\n    margin: 0;\n    min-height: 100vh;\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    justify-content: center;\n    background: #12141c;\n"
+}

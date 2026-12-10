@@ -1,0 +1,2 @@
+// PS5 LLM OS: keep the system small; recommended packages only when asked (apt install --install-recommends ...).
+APT::Install-Recommends "false";

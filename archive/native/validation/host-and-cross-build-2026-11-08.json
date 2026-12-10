@@ -1,0 +1,178 @@
+{
+  "recorded_at": "2026-11-08T10:10:08.011652+04:00",
+  "classification": "local correctness and native static-library compilation only; no inference/PS5 performance claim",
+  "console_accessed": false,
+  "host": {
+    "system": "Linux",
+    "machine": "x86_64"
+  },
+  "base_commit": "3309774a7c7afd7fd99d51606d8765f29a060498",
+  "source_inputs": [
+    {
+      "path": "CMakeLists.txt",
+      "sha256": "5e3853bb210d9824d564cfb72fcf910b73f20415902305f8705068a4c211c361"
+    },
+    {
+      "path": "cmake/ps5-toolchain.cmake",
+      "sha256": "b9a04ed244a32172ed9b3e9ca5547d59998e19b6aecb04d28cf5bf50df1d1be6"
+    },
+    {
+      "path": "include/ps5_native/replay.hpp",
+      "sha256": "f7e81eb31fc10b93edcf64feacae4d502881c782048c458f73c523584a40eee9"
+    },
+    {
+      "path": "src/main.cpp",
+      "sha256": "61a8f3eb3795482710ef4d12b87216a4f6e5d8fc1f853ab4e4700bfecc96b1c6"
+    },
+    {
+      "path": "src/replay.cpp",
+      "sha256": "5cafa3d982b4458f5a5a3364a2cedf48f03a2bab1c00b4f8dc02446816717313"
+    },
+    {
+      "path": "tests/test_cli.py",
+      "sha256": "17000cd5650810b095fa991da61c609fc2e777bcb951b3d4d914af57e3044df2"
+    },
+    {
+      "path": "tests/test_replay.cpp",
+      "sha256": "a589adf0fb7c5a80ce6aacf8c74c0220f7284d4176f1184bb981e3551a8a937d"
+    },
+    {
+      "path": "tools/prepare_trace.py",
+      "sha256": "136ede9bda0c7a0b64ab83f05f8b8f0b47310535a8155b305a7fd9c19e32b036"
+    },
+    {
+      "path": "tools/setup_sdk.py",
+      "sha256": "4ad0b5a59460cab23e2e707af46d9cde1ee1f3e1b5696a1d9ae1a9b527cb61e4"
+    }
+  ],
+  "host_checks": [
+    {
+      "configuration": "gcc-release",
+      "compiler": "GNU",
+      "version": "16.2.1",
+      "build_command": "cmake --build ps5-native/build -j 4",
+      "test_command": "ctest --test-dir ps5-native/build --output-on-failure --output-junit checks.xml",
+      "ctest_suites": 2,
+      "python_integration_checks": 12,
+      "skipped_integration_checks": 0,
+      "status": "passed",
+      "log_sha256": "7c444a01524cf501c111036632200bce06d8411409515b3d2065f7e55f594b4e",
+      "junit_sha256": "c4aee24919ec27a788a4eb8cfb40d227d4e368ae81b014a596197acb52bfd7d5"
+    },
+    {
+      "configuration": "clang-release",
+      "compiler": "Clang",
+      "version": "22.1.8",
+      "build_command": "cmake --build ps5-native/build-clang -j 4",
+      "test_command": "ctest --test-dir ps5-native/build-clang --output-on-failure --output-junit checks.xml",
+      "ctest_suites": 2,
+      "python_integration_checks": 12,
+      "skipped_integration_checks": 0,
+      "status": "passed",
+      "log_sha256": "1e41d0ec837e8b644e638e010e0e6205408f363f5b4dd026fe505515e36b3386",
+      "junit_sha256": "b409250316366abc91b0fdc931f20913bcc68991f88287f4bd919282fe9dec74"
+    },
+    {
+      "configuration": "address-undefined",
+      "compiler": "GNU",
+      "version": "16.2.1",
+      "build_command": "cmake --build ps5-native/build-sanitize -j 4",
+      "test_command": "ctest --test-dir ps5-native/build-sanitize --output-on-failure --output-junit checks.xml",
+      "ctest_suites": 2,
+      "python_integration_checks": 12,
+      "skipped_integration_checks": 0,
+      "status": "passed",
+      "log_sha256": "c361577b9af52d0c43a4eaac4fb8f68438c312c142de02dfcb892c00f41cc6bf",
+      "junit_sha256": "74acea02df48e28b682fa9ce7077cd018e3b9f9532caf5c00940b10d2235c582"
+    },
+    {
+      "configuration": "thread-sanitizer",
+      "compiler": "GNU",
+      "version": "16.2.1",
+      "build_command": "cmake --build ps5-native/build-thread-sanitize -j 4",
+      "test_command": "ctest --test-dir ps5-native/build-thread-sanitize --output-on-failure --output-junit checks.xml",
+      "ctest_suites": 2,
+      "python_integration_checks": 12,
+      "skipped_integration_checks": 0,
+      "status": "passed",
+      "log_sha256": "d8ebb91d410cbfe1196ae2771540d6a22fcb5c40cc0e7d9949bec06453d44deb",
+      "junit_sha256": "a187918c37ddd4ef58e1523644206e87c19d474bb6e4db26613ccbb6cee42a48"
+    }
+  ],
+  "host_fixture_checks": [
+    {
+      "file": "results/local-2026-11-08/balanced-buffered.json",
+      "sha256": "8536e5cc8281a73602df1a568ba05a44d9cfac007956dca2a10069d2d16dd1e6",
+      "placement": "balanced",
+      "direct_requested": false,
+      "bytes": 4194304,
+      "read_bytes": 4194304,
+      "verified_requests": 64,
+      "same_filesystem": true
+    },
+    {
+      "file": "results/local-2026-11-08/balanced-direct.json",
+      "sha256": "b3589c7fa1f493fc912d564f07be053f7c41c7984dc634e601c995f8c7b4a4a7",
+      "placement": "balanced",
+      "direct_requested": true,
+      "bytes": 4194304,
+      "read_bytes": 4194304,
+      "verified_requests": 64,
+      "same_filesystem": true
+    },
+    {
+      "file": "results/local-2026-11-08/single0-buffered.json",
+      "sha256": "039132e620e19738cdc1237c3e209eeddf38451e4c9ffd18a0c9665c5f10ba2e",
+      "placement": "single0",
+      "direct_requested": false,
+      "bytes": 4194304,
+      "read_bytes": 4194304,
+      "verified_requests": 64,
+      "same_filesystem": true
+    },
+    {
+      "file": "results/local-2026-11-08/single1-buffered.json",
+      "sha256": "d230c99e24f590cb0336b516b47ce20b611ebb1d50435ea27d5803055e480412",
+      "placement": "single1",
+      "direct_requested": false,
+      "bytes": 4194304,
+      "read_bytes": 4194304,
+      "verified_requests": 64,
+      "same_filesystem": true
+    }
+  ],
+  "route_conversion": {
+    "scope": "first 96 archived Tune4 batches; all demands, no cache simulation",
+    "requests": 1893,
+    "batches": 96,
+    "logical_read_bytes": 3875712000,
+    "routing_sha256": "8b84df141178c34c32cc17f9f424516bfc7708b7c29524a744edeca990fc50e7",
+    "layout_sha256": "d9ac2dfa3ee63c55c9c6a6db26f72da0cec0ee41733f007e5cbbbba71617aa5d",
+    "output_sha256": "bfb59727b7a1023458670d9fe57f452a504d99feaa9d0bc23e9be20ae8c2fa1d",
+    "payload_verified": false
+  },
+  "native_compile": {
+    "status": "passed",
+    "scope": "static library only; no native linking or execution",
+    "sdk": "ps5-payload-sdk v0.42",
+    "sdk_archive_url": "https://github.com/ps5-payload-dev/sdk/releases/download/v0.42/ps5-payload-sdk.zip",
+    "sdk_archive_sha256": "8cfbc7cd5811e719eb4f0c47eea668d3dc7b40bc8ab11c4a5031d40c23ec02da",
+    "compiler": "Clang 22.1.8",
+    "target": "x86_64-sie-ps5",
+    "target_macros": [
+      "#define __FreeBSD__ 9",
+      "#define __PROSPERO__ 1",
+      "#define __x86_64__ 1"
+    ],
+    "archive": "build-ps5/libps5_native_storage.a",
+    "archive_sha256": "5397957488af8a0d7658f50509f604d2c4bd9ab2eb60799752131d9b85afb4ff",
+    "build_command": "cmake --build ps5-native/build-ps5 -j 4"
+  },
+  "not_run": [
+    "Native title link/package/boot",
+    "Native file access, memory allocation or direct-I/O checks",
+    "PS5 dual-drive benchmark",
+    "GPU model inference, decode or prefill"
+  ],
+  "failed_final_checks": []
+}

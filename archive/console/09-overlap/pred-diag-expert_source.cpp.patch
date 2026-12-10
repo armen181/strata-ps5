@@ -1,0 +1,357 @@
+--- a/q38-iq3s-tune5-20261106/tail-build/expert_source.cpp
++++ b/q38-iq3s-tune5-20261106/pred-diag-build/expert_source.cpp
+@@ -3221,7 +3221,7 @@
+         if (!measure_only_) { err = "demand predictor probe requires measurement-only lookahead"; return false; }
+         probe_ = std::fopen(path,"wx");
+         if (!probe_) { err = "cannot create demand predictor probe file"; return false; }
+-        std::fprintf(probe_,"gen\tlayer\thave\tlead_us\tmisses\tp10\th10\tp14\th14\tp20\th20\tv4\thv4\tv8\thv8\tv12\thv12\tmiss_ids\tp10_ids\tp14_ids\tp20_ids\n");
++        std::fprintf(probe_,"gen\tlayer\thave\tlead_us\tmisses\tp10\th10\tp14\th14\tp20\th20\tv4\thv4\tv8\thv8\tv12\thv12\tmiss_ids\tp10_ids\tp14_ids\tp20_ids\tvote_ids\n");
+         std::fprintf(stderr,"strata demand predictor probe: read-only cache mask and readiness timing\n");
+     }
+     routers_ = std::move(routers);
+@@ -3374,6 +3374,7 @@
+     int misses=0;
+     for (auto a:actual) misses += la_pc64(a);
+     int np[3]={}, nh[3]={}, nv[3]={}, hv[3]={};
++    int fresh_ids[kVoteN]; int nfresh=0;   // the uncached vote order (STRATA_PS5_PRED_DIAG compares with it)
+     std::vector<int> predicted[3];
+     if (have) {
+         for (int s=0;s<3;++s) for (int e=0;e<n_expert_;++e)
+@@ -3386,6 +3387,7 @@
+             if (!v) break;
+             const int e=v-1;
+             if (excluded(e)) continue;
++            fresh_ids[nfresh++]=e;
+             for (int s=0;s<3;++s) if (fresh<(s==0?4:s==1?8:12)) {
+                 ++nv[s]; hv[s] += (actual[(size_t)e/64]>>(e%64))&1;
+             }
+@@ -3402,6 +3404,8 @@
+         std::fputc('\t',probe_);
+         for (int e:predicted[s]) std::fprintf(probe_,"%d,",e);
+     }
++    std::fputc('\t',probe_);
++    for (int i=0;i<nfresh;++i) std::fprintf(probe_,"%d,",fresh_ids[i]);
+     std::fputc('\n',probe_);
+ }
+ 
+@@ -3889,6 +3893,39 @@
+             demand_ahead_wait_us_/1000.0,(int)demand_ahead_failed_);
+ }
+ 
++namespace {
++// STRATA_PS5_PRED_DIAG (opt-in, measurement only): marks of the serving thread per verify layer - the dispatch starts
++// (the GPU's ring was just seen), the layer's first read is submitted, its reads and joins are done - summed for
++// ps5_pred_score's report.  Off: one branch per mark.
++struct PdHost {
++    std::chrono::steady_clock::time_point t0, t1;
++    bool open = false, submitted = false;
++    uint64_t layers = 0, read_layers = 0;
++    double to_submit_us = 0, reads_us = 0, score_us = 0;
++};
++thread_local PdHost g_pd_host;
++bool pd_on() {
++    static const bool on = [] {
++        const char* v = std::getenv("STRATA_PS5_PRED_DIAG");
++        return v != nullptr && std::atoi(v) > 0;
++    }();
++    return on;
++}
++void ps5_pred_host_mark(int what, std::chrono::steady_clock::time_point t) {
++    if (!pd_on()) return;
++    PdHost& h = g_pd_host;
++    if (what == 0) { h.t0 = t; h.open = true; h.submitted = false; ++h.layers; return; }
++    if (!h.open) return;
++    if (what == 1) {
++        h.t1 = t; h.submitted = true; ++h.read_layers;
++        h.to_submit_us += std::chrono::duration<double, std::micro>(t - h.t0).count();
++        return;
++    }
++    if (h.submitted) h.reads_us += std::chrono::duration<double, std::micro>(t - h.t1).count();
++    h.open = false;
++}
++}  // namespace
++
+ bool FileExpertSource::retain_demands(int64_t layer, const int32_t* experts, size_t n) {
+     return retain_demands_impl(layer, experts, n, nullptr);
+ }
+@@ -4014,6 +4051,7 @@
+     };
+     if (fills.empty()) return join_ahead();
+     const auto t0 = std::chrono::steady_clock::now();
++    ps5_pred_host_mark(1, t0);   // STRATA_PS5_PRED_DIAG: this layer's first read is submitted now
+     const auto read_batch = [&](size_t begin, size_t count) {
+         if (!count) return true;
+         bool ok = read_direct(fills.data() + begin, count);
+@@ -4052,6 +4090,7 @@
+         ok = read_batch(0, fills.size());
+     }
+     const bool ahead_ok=join_ahead();
++    ps5_pred_host_mark(2, std::chrono::steady_clock::now());   // STRATA_PS5_PRED_DIAG: reads and joins done
+     ok=ok && ahead_ok;
+     const double us = std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-t0).count();
+     {
+@@ -5585,6 +5624,248 @@
+     d.experts += k;
+ }
+ 
++// ---- STRATA_PS5_PRED_DIAG (opt-in, measurement only): the verifier's partial-residual routing prediction for this
++// layer (verify.cpp, Ps5Pred) scored on the serving thread against what the layer really routes, misses and reads.
++// Nothing here reads a blob, reserves a slot or changes the plan; the demand-cache mask is the read-only snapshot
++// the predictor probe uses.  Definitions as the lookahead's: GPU-resident experts are never counted; "missed" =
++// routed and not in the demand cache (STRATA_PS5_PREDICT_PROBE's misses); "read" = missed and not dropped by the
++// tail skip, i.e. what this layer reads now or joins in flight.
++bool ps5_pred_view(const void* verifier, int64_t layer, int variant, const int32_t** ids, const float** weights);
++namespace {
++constexpr int kPdTop[6] = {1, 2, 3, 4, 6, 10};   // the rows' top r, as one set over the window's rows
++constexpr int kPdVote[6] = {1, 2, 3, 4, 8, 12};  // the first V uncached experts by votes (10 - rank, summed over rows)
++constexpr int kPdGate[2] = {2, 4};               // the same, only experts some row predicts at rank 0..4
++struct PdStats {
++    uint64_t layers = 0, nopred = 0, route = 0, miss = 0, read = 0;
++    uint64_t top_pred[6] = {}, top_route_hit[6] = {}, top_unc[6] = {}, top_miss_hit[6] = {}, top_read_hit[6] = {};
++    uint64_t vr_pred[2] = {}, vr_hit[2] = {};   // votes 4 / 8 with no cache filter (the lookahead stats' rule)
++    uint64_t vote_pred[6] = {}, vote_miss_hit[6] = {}, vote_read_hit[6] = {};
++    uint64_t gate_pred[2] = {}, gate_read_hit[2] = {};
++    uint64_t band_pred[4] = {}, band_hit[4] = {}, band_read[4] = {};   // votes 2 by depth
++};
++PdStats g_pd[2];
++uint64_t g_pd_windows = 0;
++std::FILE* g_pd_file = nullptr;
++bool pd_has(const uint64_t* m, int e) { return ((m[e >> 6] >> (e & 63)) & 1ull) != 0; }
++void pd_set(uint64_t* m, int e) { m[e >> 6] |= 1ull << (e & 63); }
++uint64_t pd_count(const uint64_t* m) {
++    uint64_t c = 0;
++    for (int w = 0; w < 8; ++w) c += (uint64_t) la_pc64(m[w]);
++    return c;
++}
++uint64_t pd_and(const uint64_t* a, const uint64_t* b) {
++    uint64_t c = 0;
++    for (int w = 0; w < 8; ++w) c += (uint64_t) la_pc64(a[w] & b[w]);
++    return c;
++}
++double pd_r(uint64_t a, uint64_t b) { return b ? (double) a / (double) b : 0.0; }
++void pd_list(std::FILE* f, const uint64_t* m) {
++    for (int e = 0; e < 512; ++e)
++        if (pd_has(m, e)) std::fprintf(f, "%d,", e);
++}
++
++void pd_print(int v, const PdStats& s) {
++    const double L = s.layers ? (double) s.layers : 1.0;
++    std::fprintf(stderr, "strata ps5 pred diag v%d (%s): %llu windows, %llu layers scored, %llu without a prediction; "
++                         "per layer %.2f routed, %.2f missed, %.2f read;", v,
++                 v == 0 ? "partial residual: input + attention + cached experts" : "full residual: after the combine",
++                 (unsigned long long) g_pd_windows, (unsigned long long) s.layers, (unsigned long long) s.nopred,
++                 (double) s.route / L, (double) s.miss / L, (double) s.read / L);
++    std::fprintf(stderr, " routed: top10 recall %.3f precision %.3f (%.2f predicted/layer), votes top4 covers %.3f "
++                         "(precision %.3f), votes top8 covers %.3f (precision %.3f);",
++                 pd_r(s.top_route_hit[5], s.route), pd_r(s.top_route_hit[5], s.top_pred[5]), (double) s.top_pred[5] / L,
++                 pd_r(s.vr_hit[0], s.route), pd_r(s.vr_hit[0], s.vr_pred[0]), pd_r(s.vr_hit[1], s.route),
++                 pd_r(s.vr_hit[1], s.vr_pred[1]));
++    for (int i = 0; i < 6; ++i)
++        std::fprintf(stderr, " top%d: %.2f uncached/layer, %.3f of them read (%.3f missed), covers %.3f of the reads;",
++                     kPdTop[i], (double) s.top_unc[i] / L, pd_r(s.top_read_hit[i], s.top_unc[i]),
++                     pd_r(s.top_miss_hit[i], s.top_unc[i]), pd_r(s.top_read_hit[i], s.read));
++    for (int i = 0; i < 6; ++i)
++        std::fprintf(stderr, " votes%d: %.2f/layer, %.3f of them read (%.3f missed), covers %.3f of the reads;",
++                     kPdVote[i], (double) s.vote_pred[i] / L, pd_r(s.vote_read_hit[i], s.vote_pred[i]),
++                     pd_r(s.vote_miss_hit[i], s.vote_pred[i]), pd_r(s.vote_read_hit[i], s.read));
++    for (int i = 0; i < 2; ++i)
++        std::fprintf(stderr, " rank<=4 votes%d: %.2f/layer, %.3f of them read, covers %.3f of the reads;", kPdGate[i],
++                     (double) s.gate_pred[i] / L, pd_r(s.gate_read_hit[i], s.gate_pred[i]),
++                     pd_r(s.gate_read_hit[i], s.read));
++    static const char* const band[4] = {"1-11", "12-23", "24-35", "36-47"};
++    std::fprintf(stderr, " votes2 by layer:");
++    for (int b = 0; b < 4; ++b)
++        std::fprintf(stderr, " %s %.3f read, covers %.3f;", band[b], pd_r(s.band_hit[b], s.band_pred[b]),
++                     pd_r(s.band_hit[b], s.band_read[b]));
++    std::fprintf(stderr, "\n");
++}
++
++void pd_print_host() {
++    const PdHost& h = g_pd_host;
++    const double nl = h.layers ? (double) h.layers : 1.0, nr = h.read_layers ? (double) h.read_layers : 1.0;
++    std::fprintf(stderr, "strata ps5 pred diag host: %llu layers, %llu with reads; the GPU's ring to the first read "
++                         "submitted %.1f us (this diagnostic's scoring %.1f us of it per layer), submitted to reads and "
++                         "joins done %.1f us\n",
++                 (unsigned long long) h.layers, (unsigned long long) h.read_layers, h.to_submit_us / nr,
++                 h.score_us / nl, h.reads_us / nr);
++}
++
++void ps5_pred_score_inner(ExpertDispatch& d, const int32_t* ids, int64_t n_tok, int64_t k, const int32_t* demand_ids,
++                          size_t demand_n) {
++    static const int mode = [] {
++        const char* v = std::getenv("STRATA_PS5_PRED_DIAG");
++        return v != nullptr ? std::min(2, std::max(0, std::atoi(v))) : 0;
++    }();
++    if (mode <= 0 || d.plan == nullptr || d.src == nullptr || d.host_res == nullptr || d.n_expert != 512 || k != 10 ||
++        n_tok < 1 || n_tok > 16 || d.layers < 0)
++        return;
++    const int64_t L = d.layers;
++    if (L == 0) {   // a new window, counted as the lookahead stats count it; its first layer has no layer before it
++        if (g_pd_windows > 0 && g_pd_windows % 100 == 0) {
++            for (int v = 0; v < 2 && v < mode; ++v) pd_print(v, g_pd[v]);
++            pd_print_host();
++            if (g_pd_file != nullptr) std::fflush(g_pd_file);
++        }
++        ++g_pd_windows;
++        return;
++    }
++    static bool file_tried = false;
++    if (!file_tried) {
++        file_tried = true;
++        const char* path = std::getenv("STRATA_PS5_PRED_DIAG_FILE");
++        if (path != nullptr && path[0] != '\0') {
++            g_pd_file = std::fopen(path, "wx");
++            if (g_pd_file == nullptr)
++                std::fprintf(stderr, "strata ps5 pred diag: cannot create %s (it must not exist yet)\n", path);
++            else
++                std::fprintf(g_pd_file, "gen\tlayer\tvariant\tn_tok\trouted\tmissed\tread\tread_ids\tskipped_miss_ids\t"
++                                        "cached_ids\tpred_cached_ids\tpred_rows\tactual_rows\n");
++        }
++    }
++    const int64_t NE = d.n_expert;
++    const int32_t* res = d.host_res + (size_t) L * (size_t) NE;
++    uint64_t cached[8] = {}, routed[8] = {}, missed[8] = {}, readm[8] = {};
++    if (!d.src->demand_cache_mask(L, cached, 8)) return;   // before this layer's own reservations
++    for (int64_t i = 0; i < n_tok * k; ++i) {
++        const int32_t e = ids[i];
++        if (e < 0 || e >= NE || res[e] >= 0) continue;
++        pd_set(routed, (int) e);
++        if (!pd_has(cached, (int) e)) pd_set(missed, (int) e);
++    }
++    for (size_t j = 0; j < demand_n; ++j) {
++        const int32_t e = demand_ids[j];
++        if (e >= 0 && e < NE && !pd_has(cached, (int) e)) pd_set(readm, (int) e);
++    }
++    const uint64_t n_routed = pd_count(routed), n_missed = pd_count(missed), n_read = pd_count(readm);
++    const int band = L < 12 ? 0 : L < 24 ? 1 : L < 36 ? 2 : 3;
++    for (int v = 0; v < 2 && v < mode; ++v) {
++        PdStats& s = g_pd[v];
++        const int32_t* pid = nullptr;
++        const float* pw = nullptr;
++        if (!ps5_pred_view(d.plan->ctx, L, v, &pid, &pw)) { ++s.nopred; continue; }
++        ++s.layers;
++        s.route += n_routed; s.miss += n_missed; s.read += n_read;
++        for (int i = 0; i < 6; ++i) {
++            uint64_t P[8] = {}, U[8] = {};
++            for (int64_t t = 0; t < n_tok; ++t)
++                for (int j = 0; j < kPdTop[i]; ++j) {
++                    const int32_t e = pid[t * k + j];
++                    if (e >= 0 && e < NE && res[e] < 0) pd_set(P, (int) e);
++                }
++            for (int w = 0; w < 8; ++w) U[w] = P[w] & ~cached[w];
++            s.top_pred[i] += pd_count(P); s.top_route_hit[i] += pd_and(P, routed);
++            s.top_unc[i] += pd_count(U); s.top_miss_hit[i] += pd_and(U, missed); s.top_read_hit[i] += pd_and(U, readm);
++        }
++        // votes over the rows' top 10: score 10 - rank summed over rows, best (lowest) rank; best first
++        int32_t ce[160], csc[160], cbr[160];
++        int nc = 0;
++        for (int64_t t = 0; t < n_tok; ++t)
++            for (int j = 0; j < 10; ++j) {
++                const int32_t e = pid[t * k + j];
++                if (e < 0 || e >= NE || res[e] >= 0) continue;
++                int q = 0;
++                while (q < nc && ce[q] != e) ++q;
++                if (q == nc) {
++                    if (nc == 160) continue;
++                    ce[nc] = e; csc[nc] = 0; cbr[nc] = 99; ++nc;
++                }
++                csc[q] += 10 - j;
++                cbr[q] = std::min<int32_t>(cbr[q], j);
++            }
++        int ord[160];
++        for (int q = 0; q < nc; ++q) ord[q] = q;
++        std::sort(ord, ord + nc, [&](int a, int b) {
++            return csc[a] != csc[b] ? csc[a] > csc[b] : cbr[a] != cbr[b] ? cbr[a] < cbr[b] : ce[a] < ce[b];
++        });
++        int32_t la[160], lu[160], lg[160];
++        int na = 0, nu = 0, ng = 0;
++        for (int q = 0; q < nc; ++q) {
++            const int32_t e = ce[ord[q]];
++            la[na++] = e;
++            if (pd_has(cached, (int) e)) continue;
++            lu[nu++] = e;
++            if (cbr[ord[q]] <= 4) lg[ng++] = e;
++        }
++        for (int i = 0; i < 2; ++i) {
++            const int m = std::min(i == 0 ? 4 : 8, na);
++            s.vr_pred[i] += (uint64_t) m;
++            for (int q = 0; q < m; ++q) s.vr_hit[i] += pd_has(routed, (int) la[q]) ? 1u : 0u;
++        }
++        for (int i = 0; i < 6; ++i) {
++            const int m = std::min(kPdVote[i], nu);
++            s.vote_pred[i] += (uint64_t) m;
++            for (int q = 0; q < m; ++q) {
++                s.vote_miss_hit[i] += pd_has(missed, (int) lu[q]) ? 1u : 0u;
++                s.vote_read_hit[i] += pd_has(readm, (int) lu[q]) ? 1u : 0u;
++            }
++        }
++        for (int i = 0; i < 2; ++i) {
++            const int m = std::min(kPdGate[i], ng);
++            s.gate_pred[i] += (uint64_t) m;
++            for (int q = 0; q < m; ++q) s.gate_read_hit[i] += pd_has(readm, (int) lg[q]) ? 1u : 0u;
++        }
++        {
++            const int m = std::min(2, nu);
++            s.band_pred[band] += (uint64_t) m;
++            s.band_read[band] += n_read;
++            for (int q = 0; q < m; ++q) s.band_hit[band] += pd_has(readm, (int) lu[q]) ? 1u : 0u;
++        }
++        if (g_pd_file != nullptr) {
++            uint64_t skipped[8], hits_c[8], pred_c[8] = {};
++            for (int w = 0; w < 8; ++w) { skipped[w] = missed[w] & ~readm[w]; hits_c[w] = routed[w] & cached[w]; }
++            for (int q = 0; q < nc; ++q)   // the predicted experts (any row's top 10) the demand cache holds
++                if (pd_has(cached, (int) ce[q])) pd_set(pred_c, (int) ce[q]);
++            std::fprintf(g_pd_file, "%llu\t%lld\t%d\t%lld\t%llu\t%llu\t%llu\t", (unsigned long long) g_pd_windows,
++                         (long long) L, v, (long long) n_tok, (unsigned long long) n_routed,
++                         (unsigned long long) n_missed, (unsigned long long) n_read);
++            pd_list(g_pd_file, readm);
++            std::fputc('\t', g_pd_file);
++            pd_list(g_pd_file, skipped);
++            std::fputc('\t', g_pd_file);
++            pd_list(g_pd_file, hits_c);
++            std::fputc('\t', g_pd_file);
++            pd_list(g_pd_file, pred_c);
++            std::fputc('\t', g_pd_file);
++            for (int64_t t = 0; t < n_tok; ++t) {
++                if (t) std::fputc('|', g_pd_file);
++                for (int j = 0; j < 10; ++j)
++                    std::fprintf(g_pd_file, "%d:%d,", (int) pid[t * k + j], (int) (pw[t * k + j] * 1000.0f + 0.5f));
++            }
++            std::fputc('\t', g_pd_file);
++            for (int64_t t = 0; t < n_tok; ++t) {
++                if (t) std::fputc('|', g_pd_file);
++                for (int j = 0; j < 10; ++j) std::fprintf(g_pd_file, "%d,", (int) ids[t * k + j]);
++            }
++            std::fputc('\n', g_pd_file);
++        }
++    }
++}
++
++void ps5_pred_score(ExpertDispatch& d, const int32_t* ids, int64_t n_tok, int64_t k, const int32_t* demand_ids,
++                    size_t demand_n) {
++    if (!pd_on()) return;
++    const auto ts0 = std::chrono::steady_clock::now();
++    ps5_pred_score_inner(d, ids, n_tok, k, demand_ids, demand_n);
++    g_pd_host.score_us += std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - ts0).count();
++}
++}  // namespace
++
+ namespace {
+ // the verify window's per-entry tables in `expert_pool_dispatch_multi` (`kind`, `distinct`, `first_of`)
+ // are fixed arrays of this many entries: a window's rows (kWindowMaxT) of the model's 10 routed experts must fit, and a
+@@ -5613,6 +5894,7 @@
+ void expert_pool_dispatch_multi(ExpertDispatch& d, const float* x_f, const int32_t* ids, int64_t n_tok, int64_t k,
+                                 float* out, strata::kernels::cpu::NativeArithmetic arithmetic) {
+     using namespace strata::kernels::cpu;
++    ps5_pred_host_mark(0, std::chrono::steady_clock::now());   // STRATA_PS5_PRED_DIAG: the GPU's ring was just seen
+     if (d.failed) return;
+     if (n_tok < 1 || n_tok > strata::kernels::kWindowMaxT) {
+         d.failed = true;
+@@ -5734,6 +6016,7 @@
+                 d.host_res[(size_t)d.layers * (size_t)d.n_expert + (size_t)e] < 0 &&
+                 !(d.peer && d.peer->has(d.layers,e)) && !helper_holds(e)) demand_ids[demand_n++] = e;
+         }
++        ps5_pred_score(d, ids, n_tok, k, demand_ids, demand_n);   // STRATA_PS5_PRED_DIAG: scoring only
+         if (d.plan->demand_overlap) {
+             GpuPlanSink& P = *d.plan;
+             if (!native || P.pcie_mode != 1 || d.pcie_num != 256 || d.pcie_model.on ||

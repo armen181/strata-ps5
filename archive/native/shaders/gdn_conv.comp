@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: MIT
+// Four-tap causal convolution and SiLU. History stores raw projections.
+#version 450
+layout(local_size_x=64) in;
+layout(set=0,binding=0,std430) buffer History { float history[]; };
+layout(set=0,binding=1,std430) readonly buffer Input { float x[]; };
+layout(set=0,binding=2,std430) writeonly buffer Output { float y[]; };
+layout(set=0,binding=3,std430) readonly buffer Weights { float w[]; };
+layout(push_constant,std430) uniform Params {
+    uint width, rows, tokens, type, row_bytes, byte_offset, mode, experts;
+    uint out_rows, out_row_offset;
+    float epsilon;
+} p;
+void main() {
+    uint c=gl_GlobalInvocationID.x;
+    if (c>=p.width) return;
+    float h0=history[3*c],h1=history[3*c+1],h2=history[3*c+2];
+    for (uint t=0;t<p.tokens;++t) {
+        float current=x[t*p.width+c];
+        float v=h0*w[4*c]+h1*w[4*c+1]+h2*w[4*c+2]+current*w[4*c+3];
+        y[t*p.width+c]=v/(1.0+exp(-v));
+        h0=h1;h1=h2;h2=current;
+    }
+    history[3*c]=h0;history[3*c+1]=h1;history[3*c+2]=h2;
+}

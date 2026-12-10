@@ -1,0 +1,66 @@
+#!/bin/bash
+# ps5-status - read-only state report for the minimal Strata PS5 image.
+set -u
+
+echo "== system =="
+printf 'kernel   : %s\n' "$(uname -r)"
+printf 'uptime   : %s\n' "$(uptime -p 2>/dev/null || uptime)"
+printf 'hostname : %s\n' "$(hostname)"
+printf 'target   : %s\n' "$(systemctl get-default 2>/dev/null)"
+
+echo
+echo "== memory =="
+free -h
+awk '/^(MemTotal|MemAvailable|Cached|SwapTotal|SwapFree|SReclaimable):/ {printf "%-14s %s\n", $1, $2" "$3}' /proc/meminfo
+if [ -r /sys/class/drm/card0/device/mem_info_gtt_used ]; then
+    echo "GTT used     : $(awk '{printf "%.2f GiB", $1/1073741824}' /sys/class/drm/card0/device/mem_info_gtt_used)"
+fi
+if command -v zramctl >/dev/null 2>&1; then
+    zramctl --output-all 2>/dev/null | head -5
+fi
+
+echo
+echo "== storage =="
+findmnt -no SOURCE,FSTYPE,SIZE,USED,AVAIL,TARGET / /boot/efi /data 2>/dev/null || true
+if command -v smartctl >/dev/null 2>&1 && [ -b /dev/nvme0n1 ]; then
+    smartctl -H /dev/nvme0n1 2>/dev/null | grep -E 'SMART overall|result' || true
+fi
+
+echo
+echo "== network =="
+ip -brief address 2>/dev/null
+ip route 2>/dev/null | head -5
+
+echo
+echo "== service =="
+systemctl is-enabled strata.service 2>/dev/null || true
+systemctl is-active strata.service 2>/dev/null || true
+systemctl status strata.service --no-pager 2>/dev/null | head -8 || true
+if command -v curl >/dev/null 2>&1; then
+    curl -fsS --max-time 3 http://127.0.0.1:8081/health 2>/dev/null || echo "health: not answering on 127.0.0.1:8081"
+fi
+
+echo
+echo "== files =="
+for f in /home/ps5/Strata/build-hip-gfx1013/strata \
+         /data/models/Qwen3.6-35B-A3B-UD-IQ2_M.gguf \
+         /data/models/Qwen3.6-35B-A3B-UD-IQ2_M.experts.bin \
+         /data/models/qwen36-iq2m-tokenizer/tokenizer \
+         /home/ps5/opt/rocblas-gfx1013/lib/librocblas.so.5.8; do
+    if [ -e "$f" ]; then
+        printf '%-72s %s\n' "$f" "$(stat -c '%s bytes' "$f")"
+    else
+        printf '%-72s MISSING\n' "$f"
+    fi
+done
+
+echo
+echo "== GPU =="
+if command -v rocminfo >/dev/null 2>&1; then
+    rocminfo 2>/dev/null | awk '/Name:|gfx1013|Marketing Name/ {print; n++} n>8 {exit}'
+else
+    echo "rocminfo not installed"
+fi
+if command -v vulkaninfo >/dev/null 2>&1; then
+    vulkaninfo --summary 2>/dev/null | grep -E 'deviceName|driverName|apiVersion' | head -6
+fi

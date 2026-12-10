@@ -1,0 +1,5 @@
+/build*/
+/fixtures/
+/results/
+/.cache/
+__pycache__/

@@ -1,0 +1,42 @@
+{
+ "result": {
+  "label": "native-linuxcfg-topk-s11",
+  "prompt_tokens": 8192,
+  "prompt_n": 8192,
+  "prefill_tps": 459.8,
+  "gen_tokens": 1000,
+  "decode_tps": 49.16,
+  "draft_n": null,
+  "draft_accepted": null,
+  "wall_s": 38.2,
+  "finish": "length",
+  "think_chars": 346,
+  "answer_chars": 2650,
+  "sha": "bcde270a",
+  "seed": 11,
+  "rp": 1.05,
+  "min_p": 0.05,
+  "samplers": "top_k;penalties;dry;top_n_sigma;typ_p;top_p;min_p;xtc;temperature"
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 8192,
+  "prompt_ms": 17815.66,
+  "prompt_per_token_ms": 2.17476318359375,
+  "prompt_per_second": 459.8201806725095,
+  "predicted_n": 1000,
+  "predicted_ms": 20321.888,
+  "predicted_per_token_ms": 20.34223023023023,
+  "predicted_per_second": 49.15881831451881
+ },
+ "usage": {
+  "completion_tokens": 1000,
+  "prompt_tokens": 8192,
+  "total_tokens": 9192,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "reasoning": "The user wants me to write a complete, playable Snake game in a single HTML file. The archive marker and reference records appear to be irrelevant filler/noise \u2014 they don't affect my task. I should just answer plainly with the HTML code.\n\nLet me write a clean Snake game with canvas, arrow-key/WASD controls, food, score, game-over, and restart.\n",
+ "content": "The reference records are irrelevant noise; here's the complete Snake game.\n\n```html\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>Snake</title>\n<style>\n  * { box-sizing: border-box; }\n  body {\n    margin: 0;\n    min-height: 100vh;\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    justify-content: center;\n    background: #12141c;\n    color: #e6e9f0;\n    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;\n  }\n  h1 { margin: 0 0 .5rem; font-weight: 600; letter-spacing: 2px; }\n  #score { font-size: 1.1rem; margin-bottom: .75rem; }\n  #board {\n    background: #1c1f2b;\n    border-radius: 8px;\n    box-shadow: 0 8px 30px rgba(0,0,0,.5);\n  }\n  #overlay {\n    position: absolute;\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    justify-content: center;\n    text-align: center;\n    pointer-events: none;\n  }\n  #overlay.hide { display: none; }\n  #overlay h2 { font-size: 1.8rem; margin: .25rem 0; }\n  #overlay p { opacity: .8; margin: .5rem 0 1rem; }\n  button {\n    background: #4f7cff;\n    color: #fff;\n    border: none;\n    padding: .6rem 1.2rem;\n    border-radius: 6px;\n    font-size: 1rem;\n    cursor: pointer;\n  }\n  button:hover { background: #3d6bef; }\n</style>\n</head>\n<body>\n  <h1>SNAKE</h1>\n  <div id=\"score\">Score: 0</div>\n  <div style=\"position: relative;\">\n    <canvas id=\"board\" width=\"400\" height=\"400\"></canvas>\n    <div id=\"overlay\">\n      <h2 id=\"ov-title\">Snake</h2>\n      <p id=\"ov-msg\">Arrow keys or WASD to move. Press Space or click to start.</p>\n      <button id=\"btn\">Start</button>\n    </div>\n  </div>\n\n<script>\n(() => {\n  const canvas = document.getElementById('board');\n  const ctx = canvas.getContext('2d');\n  const scoreEl = document.getElementById('score');\n  const overlay = document.getElementById('overlay');\n  const ovTitle = document.getElementById('ov-title');\n  const ovMsg = document.getElementById('ov-msg');\n  const btn = document.getElementById('btn');\n\n  const GRID = 20;                 // cells per side\n  const CELL = canvas.width / GRID;\n  const SPEED = 120;               // ms per step (lower = faster)\n\n  let snake, dir, nextDir, food, score, timer, running;\n\n  function reset() {\n    snake = [{x: 10, y: 10}, {x: 9, y: 10}, {x: 8, y: 10}];\n    dir = {x: 1, y: 0};\n    nextDir = {x: 1, y: 0};\n    score = 0;\n    placeFood();\n    updateScore();\n  }\n\n  function placeFood() {\n    while (true) {\n      const fx = Math.floor(Math.random() * GRID);\n      const fy = Math.floor(Math.random() * GRID);\n      if (!snake.some(s => s.x === fx && s.y"
+}

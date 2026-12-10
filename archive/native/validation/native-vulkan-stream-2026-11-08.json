@@ -1,0 +1,311 @@
+{
+  "schema": "strata-native-vulkan-stream-validation-v1",
+  "captured_utc": "2026-11-08T13:47:04.192359+00:00",
+  "scope": "Native PS5 OS bring-up; synthetic component checks, no full model inference or throughput measurements",
+  "source_sha256": {
+    "CMakeLists.txt": "0895f4defd180df5fd5d472ab545a2594c09b581693dc5218f3d89ff0cc6f62b",
+    "cmake/ps5-toolchain.cmake": "08a5d5c9928b4f8862de2f34a685511fd5e85aec813ca317e4f34cdbca19464e",
+    "include/ps5_native/expert_compute.hpp": "ae76ab93b55c5796d10809c0b6a38a857ce951440cf86862105b2ba3a4814d5b",
+    "include/ps5_native/expert_stream.hpp": "10813958cc5d774aacd7d8c29fd6e2353a1b17b4bcda810fd0a2d487ed86b977",
+    "include/ps5_native/replay.hpp": "f7e81eb31fc10b93edcf64feacae4d502881c782048c458f73c523584a40eee9",
+    "include/ps5_native/runtime.h": "74d9b399726612a2ccad9d7e0963c5e395377dcdf226fc7466825f0c207f30fc",
+    "include/ps5_native/sha256.h": "54a5543d42368e68e45806e6d7e0e8129e97318d2f0c0680c42a865c65260fbc",
+    "include/ps5_native/vulkan_compute.hpp": "02142310fb621dd76bd14465d0d097d9a99d0d38eebfd4488bc6bbc87fc8a3ab",
+    "shaders/elementwise.comp": "936b5868018414de159731f3fdde9ec15aef03f1aaf2bf1079a7ccddbb034181",
+    "shaders/quant_rows.comp": "cc282b8fa9fa2d4e2c42393f5023bc345c0728e68215dd191a14b1e14ddbe4f7",
+    "shaders/rms_norm.comp": "0063998fa0538e1bf09cf13263e8293074b634388fcb60ca5767b8189d16f750",
+    "src/cpu_iq2_check.cpp": "0943d60c5852a4e06530de152748197038cd8b17e7a93d39bf1c4f1e4086dccf",
+    "src/expert_compute.cpp": "c91b7acd85b80d11d3bdc447d9e62d638c5d14da564ea2c5534e30666681dcf0",
+    "src/expert_layout.cpp": "e957f92fa84b685221966d54d1ef88232c943ec83b87eb60a178363435bcc104",
+    "src/expert_stream.cpp": "0e83b6e257e7cd6c952199505362363cb77a7d95aea7753d12a4ac1ff8ea7dbd",
+    "src/main.cpp": "61a8f3eb3795482710ef4d12b87216a4f6e5d8fc1f853ab4e4700bfecc96b1c6",
+    "src/model_check.cpp": "3791a69fc2079902207b9e26406e9d80317e99e8b6b914ea37ae6fd27bc5256b",
+    "src/native_disk_info.c": "b1e7603179c96d04a76cbb021af282eaf5b48ae8f383e21d5712421bb5b94d3d",
+    "src/native_download_status.c": "e0bae4f30cdae54f1abbabee106b1972a46f3b4c85656604288a77780e55827b",
+    "src/native_http_probe.c": "ea40f05a536602322f12e35b6ea397dda1291565eddfbbb77c291285ca9ca44c",
+    "src/native_info.c": "a3264a82e2227f662568a958453b0b8da309bfa0fe159ed558a848cfce6fa47f",
+    "src/native_model_receiver.c": "1f06deeb8e0f1da445ee1591d4c01a1925d9d9a3ff45b5ca14952526127e1fa6",
+    "src/native_replay.cpp": "f80f4e4bd305bdc5e18f1d9d3af8d6ed47ced7a5a0340d3bf2656d1fe09aec1b",
+    "src/replay.cpp": "5cafa3d982b4458f5a5a3364a2cedf48f03a2bab1c00b4f8dc02446816717313",
+    "src/runtime.c": "f882d004338fcc840edeb018d2d6f07743184e707cb3ea86e165839313a01aa2",
+    "src/title_install.c": "c13dc1d25a64bf98f9dac641a893d9dd06ab9f521d90ca4ccf98f70b3540b490",
+    "src/title_launch.c": "83d11d002b81efabc7eb007272826b427b1cf5566c7f12bc599587764c97d6c2",
+    "src/title_main.c": "1df4d9c047ca025bb7ed8e052cf9ba5533662f11c4ef280be244c33e17ace27d",
+    "src/title_status.c": "ba0555bcd8e77fe1c763cdcd8d60a3693ca9054e3e2fdaa87c7da3efe5b13dfd",
+    "src/vulkan_compute.cpp": "d0eb50659187e7b320ca4232438e0a0ce1b78e508e2f402fa7d23f92191b4279",
+    "tests/test_cli.py": "17000cd5650810b095fa991da61c609fc2e777bcb951b3d4d914af57e3044df2",
+    "tests/test_console.py": "b46c909a367f94685988f93f3d993760c666242aa98fe66045c97b02c8c06cde",
+    "tests/test_expert_pipeline.cpp": "d59ea815fc5f8213a65ef67c06cfb63384a97b2651787dbcce408833e655d519",
+    "tests/test_expert_pipeline.py": "f675d9b094fec57e7d3e45cebccba35568ca344e92146c5a2a707d865558eafc",
+    "tests/test_expert_stream.cpp": "b4de3d33761f17ba8f1a248ae2751f9b611c0abd2ea815d2a899379b8bc305f2",
+    "tests/test_model_check.py": "e02d0951cd780f95df94b61d677dfba2a983c9ef19256ed60fd56c0237ca185e",
+    "tests/test_model_transfer.py": "0564a3430be99f3961212839b53ca386af7f3750fc7b68deb53c76a98416453c",
+    "tests/test_replay.cpp": "a589adf0fb7c5a80ce6aacf8c74c0220f7284d4176f1184bb981e3551a8a937d",
+    "tests/test_runtime.c": "e681f51f02f782506d8efadb8d908c0ea12a3bf6d52356ffdb052d0e7a717433",
+    "tests/test_title_install.py": "c2895419747c77e9a82acfac15b2eb96556ab8ee0de198c3c57ab926f0c1158d",
+    "tests/test_vulkan_operators.cpp": "50c56d97513d95c0323bb5bbab533dcf96f05141406b8d27257ec734e390ef2c",
+    "title/NOTICE.md": "bdce387a831d2a1b0927007a75d3b88bb83dff0c3a53973895f8bd83db7dc7e7",
+    "title/param.json": "b411426961c92ae8e5b1863aed6aa6505d489ac073920bb5b6b15f83de5f3721",
+    "tools/build_cpu_check.py": "3aa811e8bd544e21586c0cda7f58fa353221caaa11686b3b7f5d8203461aa259",
+    "tools/build_payloads.py": "a2cd6349dcb898432d34e821d4cb7b88a7d171551f9fa38fc1b3d12a6857e80e",
+    "tools/build_title.py": "35a5e6e5b899566feecb32ad3e99182bb492133d1aa301e253bb2708b87cebcf",
+    "tools/build_title_deploy.py": "42133c484954450e121b55489e1eedd5aaa6930a18afd0980aaaebc406d2d58f",
+    "tools/compile_shaders.py": "41fbc1463bf9b3b62a5d1bf47989f43a1f1feb0e665d1d3fed54d14dab36d85c",
+    "tools/console.py": "e5740da2c854a0e28ff2c9f1a4b031e87205a9807e61cbdcfa44fe15b7f180db",
+    "tools/download_model.py": "0283f919d9deeb8c1a7661387a8286dda724df8918754f380480f3ec5bc9d7a8",
+    "tools/link_gpu_title.sh": "e5c5f3abd7dc613cb3aebc25ad8f10029a1736385722ba31ab491521bb117b5c",
+    "tools/prepare_trace.py": "136ede9bda0c7a0b64ab83f05f8b8f0b47310535a8155b305a7fd9c19e32b036",
+    "tools/run_title.py": "af7fd7c269f9202f2777d3c60a3593a2e6e03faad3b6742714530cabbb16873e",
+    "tools/setup_radv.py": "88f90b2f2d3e245e3d61c0adf30c2afa8f048d96b762b65f4189656d8634f054",
+    "tools/setup_sdk.py": "4ad0b5a59460cab23e2e707af46d9cde1ee1f3e1b5696a1d9ae1a9b527cb61e4",
+    "tools/setup_title_tools.py": "461133dba916aafbc927dff62312728ca17d447b9f21a0dd227bd1a54d7822f1",
+    "tools/setup_vulkan_headers.py": "f761f40c5088fc850cc96c492f42b469574d16bd50f8aeaf4a4cad3bbbfab9ca"
+  },
+  "strata_dependency_sha256": {
+    "include/strata/artifact/gguf_reader.hpp": "432fd3333fc7c15b4c8458d72dcf7bdf80b5329dbc0a73b1919b9aa46a0c6590",
+    "include/strata/core/geometry.hpp": "e9869988fbdc9e18ef3d144dd91e9266c18a190e9ec1a7351ce5c7b858bbd838",
+    "third_party/ggml/ggml-common.h": "924e99cccd09e7ba249c96d7bc2db5e05c19cefa82742bb242da658941ce97a9"
+  },
+  "passed": {
+    "host_ctest": {
+      "gcc_release": {
+        "passed": 10,
+        "failed": 0,
+        "build_directory": "build-operators",
+        "log_sha256": "415f569dbead78b79139e32a26b05d1568c84d991bf151fec8bfa24dfc0e9a43"
+      },
+      "clang_asan_ubsan": {
+        "passed": 10,
+        "failed": 0,
+        "build_directory": "build-operators-sanitize",
+        "log_sha256": "72f75cc19c0b0a108f0a768f845ec270df69a35963ce483cbb85857992ecb6b3"
+      },
+      "default_no_vulkan": {
+        "passed": 8,
+        "failed": 0,
+        "build_directory": "build-stream-default",
+        "log_sha256": "86761e803d5704be32f375ff6821998f7dda2a639e7695f87bca0d4b999eaffb"
+      }
+    },
+    "host_component_reports": [
+      {
+        "schema": "strata-native-expert-stream-check-v1",
+        "status": "ok",
+        "test_groups": 5,
+        "cross_shard_roles": true,
+        "offsets_above_4gib": true,
+        "held_lease_preserved": true,
+        "worker_overlap": true,
+        "failure_recovery": true,
+        "shutdown_cancellation": true,
+        "real_short_read": true,
+        "ps5_gpu_tested": false,
+        "inference_available": false,
+        "generated_tokens": 0
+      },
+      {
+        "schema": "strata-native-expert-pipeline-check-v1",
+        "status": "ok",
+        "device": "Intel(R) Arc(tm) Graphics (MTL)",
+        "expert_cases": 6,
+        "scalar_comparisons": 3840,
+        "worst_scaled_error": 1.38987302e-10,
+        "tolerance": 2e-05,
+        "hidden": 256,
+        "intermediate": 32,
+        "stage_slots": 2,
+        "read_direct_to_mapped_buffer": true,
+        "ps5_gpu_tested": false,
+        "inference_available": false,
+        "generated_tokens": 0
+      },
+      {
+        "schema": "strata-native-expert-pipeline-check-v1",
+        "status": "ok",
+        "device": "Intel(R) Arc(tm) Graphics (MTL)",
+        "expert_cases": 6,
+        "scalar_comparisons": 38400,
+        "worst_scaled_error": 8.4957363e-09,
+        "tolerance": 2e-05,
+        "hidden": 2560,
+        "intermediate": 640,
+        "stage_slots": 2,
+        "read_direct_to_mapped_buffer": true,
+        "ps5_gpu_tested": false,
+        "inference_available": false,
+        "generated_tokens": 0
+      },
+      {
+        "schema": "strata-native-vulkan-operator-check-v1",
+        "status": "ok",
+        "device": "Intel(R) Arc(tm) Graphics (MTL)",
+        "operator_cases": 14,
+        "scalar_comparisons": 3433,
+        "worst_scaled_error": 7.0886643e-07,
+        "tolerance": 2e-05,
+        "ps5_gpu_tested": false,
+        "inference_available": false,
+        "generated_tokens": 0
+      }
+    ],
+    "native_reader": {
+      "host": "<ps5-ip>",
+      "port": 9021,
+      "elf_sha256": "5bb64206a4ab19749d827aa900273454e9cf46b1b69adbc5872f121fb77b0dde",
+      "elf_bytes": 1412320,
+      "payload_sent": true,
+      "status": "ok",
+      "result": {
+        "schema": "strata-native-expert-stream-check-v1",
+        "status": "ok",
+        "test_groups": 5,
+        "cross_shard_roles": true,
+        "offsets_above_4gib": true,
+        "held_lease_preserved": true,
+        "worker_overlap": true,
+        "failure_recovery": true,
+        "shutdown_cancellation": true,
+        "real_short_read": true,
+        "ps5_gpu_tested": false,
+        "inference_available": false,
+        "generated_tokens": 0
+      },
+      "elapsed_seconds": 2.4876615600078367,
+      "source_elf": "ps5-native/build-stream-native/strata-native-expert-stream.elf",
+      "retained_elf": "payload.elf"
+    },
+    "native_static_libraries": "build-operators-native (SDK v0.42) and build-title-gpu-v2/compute (pinned title SDK)",
+    "radv": {
+      "schema": "strata-native-radv-build-v1",
+      "mesa_repository": "https://github.com/mihawk-99/PS5_Mesa.git",
+      "mesa_revision": "1ba9874f478657ccf6da72ce55f0260164cc0bd0",
+      "title_revisions": {
+        "PS5_Vulkan": "f410e67a0241b3e8edcdbcd2a9b285dfc4a412ed",
+        "PS5_PayloadSDK": "b83202be73e930050e00de0f1b4d9ec46c0391bf"
+      },
+      "host_packages": [
+        "meson==1.9.1",
+        "Mako==1.3.10",
+        "PyYAML==6.0.3",
+        "packaging==25.0",
+        "MarkupSafe==3.0.4"
+      ],
+      "ninja": "~/.local/bin/ninja",
+      "archive_sha256": "f0010e15662509c5735968e543fbe70a66a52af2eb70cb584031a39c9f1b4f27",
+      "archive_bytes": 273749830,
+      "provenance": "RADV for the PlayStation 5, built by tools/build-radv.sh release\nfork: <repo>/native/build-deps/title-src/PS5_Vulkan/../PS5_Mesa\nrevision: 1ba9874f478657ccf6da72ce55f0260164cc0bd0\nassertions: off\nsdk: b83202be73e930050e00de0f1b4d9ec46c0391bf\narchive sha256: f0010e15662509c5735968e543fbe70a66a52af2eb70cb584031a39c9f1b4f27\n",
+      "gpu_execution_tested": false,
+      "inference_available": false
+    },
+    "gpu_title": {
+      "build_id": "12e426b7b7ef4f358ada14d8",
+      "eboot_sha256": "c69dd3889ca2f3dfe9c4609e01fea526126015f32fac1b06f29e50bb2bffa5a1",
+      "self_integrity": "valid",
+      "elf_static_errors": 0,
+      "deployed": false,
+      "executed": false
+    },
+    "default_admission_title_static_build": "build-title-admission-v4; valid SELF, zero ELF static errors"
+  },
+  "failed_current_checks": [],
+  "resolved_build_failures": [
+    "Native CMake try-compile lacked PS5_NATIVE_CXX; toolchain now derives compiler wrappers from its propagated SDK root.",
+    "RADV helper was attempted before the Mesa fetch finished; source checkout completed before the successful build.",
+    "Meson did not find Ninja in an isolated PATH; setup_radv.py now retains the selected Ninja directory."
+  ],
+  "not_run": [
+    "PS5 native-title execution, memory budget and teardown",
+    "PS5 Vulkan GPU dispatch, driver/firmware qualification",
+    "GPU-title installer transmission to the native loader (26.5 MB exceeds the default 16 MiB admission)",
+    "Real downloaded model expert streaming and full model inference",
+    "GDN/QSA, hyper connections, KV/state, tokenizer/sampling and generation integration",
+    "Sustained SSD bandwidth, decode/prefill benchmarks, 1000-token generation",
+    "New ThreadSanitizer coverage"
+  ],
+  "limits": [
+    "Host GPU is Intel Arc MTL, Mesa 26.2.3; this is not PS5 GPU evidence.",
+    "Large-offset and worker-overlap reader checks use synthetic ReadSource objects; real native M.2 check is one tiny regular file.",
+    "A fresh native fixture is retained at /mnt/ext1/strata-native/expert-stream-check-b6Xem9; 16 bytes after intentional truncation.",
+    "Current Vulkan dispatch uses synchronous fences, not graph execution or a HIP/CUDA compatibility layer.",
+    "No parallel SSD experiment, other application overwrite, active transfer interruption, partition/boot/firmware change or new API token.",
+    "Native checks and installer/transfer C subprocesses are not sanitizer-instrumented.",
+    "Installed v2 still exists at PPSA99584; create-only installer must not be used to replace it."
+  ],
+  "title_registration": {
+    "host": "<ps5-ip>",
+    "port": 9021,
+    "elf_sha256": "179d0bae1a119ff17464149eee8a3ddae3de7e95b335660260366607c66ea455",
+    "elf_bytes": 110688,
+    "payload_sent": true,
+    "status": "ok",
+    "result": {
+      "schema": "strata-native-title-status-v1",
+      "status": "ok",
+      "title_id": "PPSA99584",
+      "files": [
+        {
+          "path": "/data/homebrew/PPSA99584",
+          "errno": 0,
+          "bytes": 65536,
+          "directory": true,
+          "regular_file": false
+        },
+        {
+          "path": "/data/homebrew/PPSA99584/eboot.bin",
+          "errno": 0,
+          "bytes": 11651,
+          "directory": false,
+          "regular_file": true
+        },
+        {
+          "path": "/system_ex/app/PPSA99584",
+          "errno": 2,
+          "bytes": 0,
+          "directory": false,
+          "regular_file": false
+        },
+        {
+          "path": "/system_ex/app/PPSA99584/sce_sys/param.json",
+          "errno": 2,
+          "bytes": 0,
+          "directory": false,
+          "regular_file": false
+        },
+        {
+          "path": "/data/homebrew/PPSA99584/sce_sys/icon0.png",
+          "errno": 2,
+          "bytes": 0,
+          "directory": false,
+          "regular_file": false
+        }
+      ],
+      "selected_loader_log_rows": [],
+      "log_open_errno": 0,
+      "log_bytes_read": 43671,
+      "inference_available": false
+    },
+    "elapsed_seconds": 0.18712116195820272,
+    "source_elf": "ps5-native/build-title-v2/deploy-v2/status.elf",
+    "retained_elf": "payload.elf"
+  },
+  "download_snapshot": {
+    "schema": "strata-native-download-progress-v1",
+    "status": "running",
+    "destination": "/mnt/ext1/strata-native/models/qwen38-iq2-xs",
+    "repository": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+    "revision": "ed59f92082b1e93c0e96d60a8b11aab089b52f09",
+    "verified": [],
+    "index": 0,
+    "file": "Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+    "received_bytes": 25697050752,
+    "confirmed_bytes": 25697050752,
+    "expected_bytes": 39225954592,
+    "phase": "receiving",
+    "updated_utc": "2026-11-08T13:46:56.140804+00:00",
+    "bytes_relayed_this_run": 23613931520,
+    "mib_s_this_run": 4.637464081637375
+  },
+  "inference_available": false,
+  "generated_tokens": 0,
+  "evidence_directory": "results/native-vulkan-stream-2026-11-08"
+}

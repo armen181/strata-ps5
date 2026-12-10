@@ -1,0 +1,1101 @@
+{
+  "schema": "strata-native-dense-gdn-validation-v1",
+  "recorded_utc": "2026-11-08T17:56:07.156078+00:00",
+  "status": "components_verified_full_inference_unavailable",
+  "scope": "Native model planning/constants, workstation dense/GDN correctness, owned native test-title deployment and ordinary launch investigation",
+  "native_firmware": "13.590.001",
+  "sources_sha256": {
+    "CMakeLists.txt": "30984e6687dd8a57006dd665c0fb265dc5dd88734927ef1098a42fb3d2ca4798",
+    "CURRENT_STATE.md": "f232a095987abb745235fb0501ea101ab5344bb457cc010cab474f2711d86357",
+    "README.md": "8ac3075c89d59b5f100c9273585387c44f01e4f164447e4c7752d3b67978bf41",
+    "REMOTE_ACCESS.md": "f6e40eb08f4d065145d79a52eed191c2546826e6a8faac87b714994888143a5a",
+    "cmake/ps5-toolchain.cmake": "08a5d5c9928b4f8862de2f34a685511fd5e85aec813ca317e4f34cdbca19464e",
+    "include/ps5_native/dense_compute.hpp": "f2d80233bbe074773196f3369b59ab58116032f59bfd31a07aa0895a079ed92b",
+    "include/ps5_native/expert_compute.hpp": "ae76ab93b55c5796d10809c0b6a38a857ce951440cf86862105b2ba3a4814d5b",
+    "include/ps5_native/expert_stream.hpp": "a067fddaddba6a74947ed44826842275c33027ca881b0c17214bd4a27c99c0f4",
+    "include/ps5_native/gdn_compute.hpp": "197bd706371c2053bc9b2fc02ab089bdef62f9d12f8dd586de267ca0e25f35b1",
+    "include/ps5_native/model_weights.hpp": "0fa0fe75b280f93896b9b0e0d977c56f98fb1aedec0a527b75ea3acbe6077341",
+    "include/ps5_native/replay.hpp": "f7e81eb31fc10b93edcf64feacae4d502881c782048c458f73c523584a40eee9",
+    "include/ps5_native/runtime.h": "74d9b399726612a2ccad9d7e0963c5e395377dcdf226fc7466825f0c207f30fc",
+    "include/ps5_native/sha256.h": "54a5543d42368e68e45806e6d7e0e8129e97318d2f0c0680c42a865c65260fbc",
+    "include/ps5_native/vulkan_compute.hpp": "bdece887b963406767a991177032cbd1e9262a39fba0b76a9f30d1ce128ce6a3",
+    "shaders/elementwise.comp": "936b5868018414de159731f3fdde9ec15aef03f1aaf2bf1079a7ccddbb034181",
+    "shaders/gdn_conv.comp": "2a8022ff575662ef5c911fde92ccca15f7141f3b240ceb5effc974e5182b5d12",
+    "shaders/gdn_norm.comp": "18f47fc8ed2ca30daf214da40c623dc1f10bc14acd0aa2d9a9031652e6d88976",
+    "shaders/gdn_prepare.comp": "0bcea47d6ee0a642f88e96599e65d673360d41a6764c07259abbfee66099108e",
+    "shaders/gdn_step.comp": "3fd2a10c804a85ff2a8e3d339b0a2a8e1bec396238881000f06c1f7bea2e5b5d",
+    "shaders/quant_rows.comp": "9932ae77ae467fcec4546a7a12305632250bd94b1b4d8e76d00aec137c939d82",
+    "shaders/rms_norm.comp": "0063998fa0538e1bf09cf13263e8293074b634388fcb60ca5767b8189d16f750",
+    "src/cpu_iq2_check.cpp": "94d8d7bec9372702164fa3b2866c42a5167517e8e9c9fdeadcab398f487d6ace",
+    "src/dense_compute.cpp": "5bde3557617e2a78014f9375dac7253787b92355c2cf534049eb7c8bddf29b58",
+    "src/expert_compute.cpp": "56e099312229356fa4c685bb2c5159fb890d34e3735bb4e14efb5326d2c2ea2c",
+    "src/expert_layout.cpp": "df543976b4f3ba3a4d446306ba82731442c2a296622607e3a92726f6a7685b73",
+    "src/expert_stream.cpp": "0e83b6e257e7cd6c952199505362363cb77a7d95aea7753d12a4ac1ff8ea7dbd",
+    "src/gdn_compute.cpp": "41a9286a338670d50c0c8a7d22976080522b66a919949ef3454f5292c045595a",
+    "src/main.cpp": "61a8f3eb3795482710ef4d12b87216a4f6e5d8fc1f853ab4e4700bfecc96b1c6",
+    "src/model_check.cpp": "74dce1e024ed708f7fab83af71e3e2b94950b0d375d6dcdd93e4fc6961898ced",
+    "src/model_plan.cpp": "bae2d92157b1aa7760fb4da638565bf406fdcc42378aa0ac91dd02f532790653",
+    "src/model_weights.cpp": "f7410d154b490aaa44834a5d5fc5940e3d3a8448fa85752357375be259e263b3",
+    "src/native_app_api.c": "0974da9c389fc27780f85faafb1fd8914217abd0743a93f5212586033b70f6dc",
+    "src/native_disk_info.c": "b1e7603179c96d04a76cbb021af282eaf5b48ae8f383e21d5712421bb5b94d3d",
+    "src/native_download_status.c": "e0bae4f30cdae54f1abbabee106b1972a46f3b4c85656604288a77780e55827b",
+    "src/native_environment.c": "bab6272420b0ae1bc5ee5679b2a364a5ea869dee080df7cc7bc78e89852c219b",
+    "src/native_http_probe.c": "ea40f05a536602322f12e35b6ea397dda1291565eddfbbb77c291285ca9ca44c",
+    "src/native_info.c": "a3264a82e2227f662568a958453b0b8da309bfa0fe159ed558a848cfce6fa47f",
+    "src/native_model_receiver.c": "1f06deeb8e0f1da445ee1591d4c01a1925d9d9a3ff45b5ca14952526127e1fa6",
+    "src/native_replay.cpp": "f80f4e4bd305bdc5e18f1d9d3af8d6ed47ced7a5a0340d3bf2656d1fe09aec1b",
+    "src/replay.cpp": "5cafa3d982b4458f5a5a3364a2cedf48f03a2bab1c00b4f8dc02446816717313",
+    "src/runtime.c": "f882d004338fcc840edeb018d2d6f07743184e707cb3ea86e165839313a01aa2",
+    "src/title_install.c": "c13dc1d25a64bf98f9dac641a893d9dd06ab9f521d90ca4ccf98f70b3540b490",
+    "src/title_launch.c": "a69ef384dd2bf5ad0f7e695ef3fb6f9161f050bb2f360c33154625581cd916b9",
+    "src/title_main.c": "1df4d9c047ca025bb7ed8e052cf9ba5533662f11c4ef280be244c33e17ace27d",
+    "src/title_status.c": "ba0555bcd8e77fe1c763cdcd8d60a3693ca9054e3e2fdaa87c7da3efe5b13dfd",
+    "src/title_update.c": "1ec7978bd508392769f159668143e525d451c929acf0259e73a19b1c1fdd6dec",
+    "src/vulkan_compute.cpp": "938a89f7991b39742fc35f8b7153cb119af0efd186aab5cea14cd1b12a80410f",
+    "tests/dense_pipeline_cases.hpp": "b1e7c97aadfd6a9db8a6c69e24d67b51aafc54a059e4e5f7c51bcdcdb86c52f8",
+    "tests/gdn_pipeline_cases.hpp": "7fe70e7c6d5b6c528df4760f01bc115bed85be25d545e740a4b0b825706dbe46",
+    "tests/mixed_expert_reference.hpp": "02e887962fd87c5f7a736bc2a7006f9629f6ad8b6b619fc56ccb0072d787eb61",
+    "tests/test_bounded_gguf.cpp": "2e1ba592380b5507d212744c2d34fec07cf8a86369150083f489b3a40a0d6d23",
+    "tests/test_cli.py": "17000cd5650810b095fa991da61c609fc2e777bcb951b3d4d914af57e3044df2",
+    "tests/test_console.py": "b46c909a367f94685988f93f3d993760c666242aa98fe66045c97b02c8c06cde",
+    "tests/test_cpu_real_check.py": "5d1c237ee7b8742dce33113584fdb3eedb5c7ff1d22e3cbff25cccb465d5f534",
+    "tests/test_expert_pipeline.cpp": "be8da14ccd9fad04343188504e7be95238328d91eaea53197f2e5c4dd2995e3b",
+    "tests/test_expert_pipeline.py": "483f0e4b427db703b502f1aa54ba310308e6e06752740edb12dd6153e635561a",
+    "tests/test_expert_stream.cpp": "b4de3d33761f17ba8f1a248ae2751f9b611c0abd2ea815d2a899379b8bc305f2",
+    "tests/test_model_check.py": "1613ef9ca20e870aca351a1ef1a2087fe805ddeffdc1273da67cdacb553fb8fb",
+    "tests/test_model_transfer.py": "0564a3430be99f3961212839b53ca386af7f3750fc7b68deb53c76a98416453c",
+    "tests/test_model_weights.cpp": "0962997feb749ebe29f9c203ce494f3015ad7ac252da58c46297d45d226f78fa",
+    "tests/test_model_weights.py": "e7f3eeb816adbd3f9df0af7b41ca818cbe551f79ffd089cd0c9182f6637e9ca4",
+    "tests/test_replay.cpp": "a589adf0fb7c5a80ce6aacf8c74c0220f7284d4176f1184bb981e3551a8a937d",
+    "tests/test_runtime.c": "e681f51f02f782506d8efadb8d908c0ea12a3bf6d52356ffdb052d0e7a717433",
+    "tests/test_title_install.py": "c2895419747c77e9a82acfac15b2eb96556ab8ee0de198c3c57ab926f0c1158d",
+    "tests/test_title_launch.py": "1828fe598963e7152c0e9cb400faee78130fa95c89e1c3491452b1ae0eeb929e",
+    "tests/test_title_update.py": "88161ed4409b05167a52c43cb0f71a1f7ce9d1787b561a131904938f51c69703",
+    "tests/test_vulkan_operators.cpp": "922e2e78feb38265c2d9ed51565999ad3d02fee24dc014f01df8db627d04f51a",
+    "title/NOTICE.md": "bdce387a831d2a1b0927007a75d3b88bb83dff0c3a53973895f8bd83db7dc7e7",
+    "title/param.json": "b411426961c92ae8e5b1863aed6aa6505d489ac073920bb5b6b15f83de5f3721",
+    "tools/build_cpu_check.py": "8e01df1fbe7f2b783f048287cb438fa150ad8b8d2343725778df0e6e72f881f2",
+    "tools/build_payloads.py": "29430abec7dbff8adbe04fe2ca97c4cf5483f84bf4ae458fac85f00f9b9bde3c",
+    "tools/build_title.py": "ba0bc9dca9458c2eb41d6840d40d565d0e3a735ea1d3f3bc4c52f02a508a9ebd",
+    "tools/build_title_deploy.py": "1aeb35f3f2f20ed86efaf56dd1b6b4342c7fdf938edf592c3800598f397b2a08",
+    "tools/compile_shaders.py": "8055338e9266dc989edf6530e1a036fee58d0bb735d54735341b45a921960f3b",
+    "tools/console.py": "e5740da2c854a0e28ff2c9f1a4b031e87205a9807e61cbdcfa44fe15b7f180db",
+    "tools/download_model.py": "0283f919d9deeb8c1a7661387a8286dda724df8918754f380480f3ec5bc9d7a8",
+    "tools/link_gpu_title.sh": "e5c5f3abd7dc613cb3aebc25ad8f10029a1736385722ba31ab491521bb117b5c",
+    "tools/prepare_trace.py": "136ede9bda0c7a0b64ab83f05f8b8f0b47310535a8155b305a7fd9c19e32b036",
+    "tools/run_title.py": "af7fd7c269f9202f2777d3c60a3593a2e6e03faad3b6742714530cabbb16873e",
+    "tools/setup_radv.py": "88f90b2f2d3e245e3d61c0adf30c2afa8f048d96b762b65f4189656d8634f054",
+    "tools/setup_sdk.py": "4ad0b5a59460cab23e2e707af46d9cde1ee1f3e1b5696a1d9ae1a9b527cb61e4",
+    "tools/setup_title_tools.py": "461133dba916aafbc927dff62312728ca17d447b9f21a0dd227bd1a54d7822f1",
+    "tools/setup_vulkan_headers.py": "f761f40c5088fc850cc96c492f42b469574d16bd50f8aeaf4a4cad3bbbfab9ca",
+    "tools/snapshot_gguf.py": "f330ff5bd687020e284f803dfd06d94f367348417f8df30118e94c99a958207c",
+    "track.md": "8667916c7269253a3ef402e5980e1b8fe4274859c561aa8dd9ba506a16dd6398"
+  },
+  "receipts_sha256": {
+    "results/native-dense-gdn-2026-11-08/final-release-ctest.log": "c2269e0cf20757cfdc80a5d2d2fde34c1311bb9cd307b83c3612af68bda4fe61",
+    "results/native-dense-gdn-2026-11-08/final-sanitize-ctest.log": "788da8152bbcc11134982224f4dac7b63b5284a5dc2907477f1aadc8327cd1d8",
+    "results/native-dense-gdn-2026-11-08/storage-ctest.log": "d3e3e5ebcc85a7a8b77185291ca3daa28891648d97709c47cb6d0576eb56330d",
+    "results/native-dense-gdn-2026-11-08/final-release-details.log": "54d8802f1090fc84cbdf92aec239d89de758a9fc75701a602a7f1e2a77143d91",
+    "results/native-dense-gdn-2026-11-08/final-sanitize-details.log": "95eb2b2b059cf68ef58ec65d6703cc39eb514421a1a9aa253a127e6b1d4d721d",
+    "results/native-model-plan-2026-11-08-run1/run.json": "aecb639755aaa556bc89b614439a27e94d0eaadcc90ba0b38ac6719fdc46a1ad",
+    "results/native-title-system-login-2026-11-08-run1/run.json": "1a3f0fc898590716771d0753f9fb393a3de2177a737198f75215e46c2d8ff6d0",
+    "results/native-app-api-2026-11-08-run1/run.json": "f65f7cb060c4d73ea7f8c9ee62c4cd36fa477de5fecd47e9de71df91189f1130",
+    "results/native-app-api-2026-11-08-run2/run.json": "b19639b8e3487f72bbe64331c6b3bee194b2b791d876ad85689183e2a95c6202",
+    "results/native-dense-gdn-title-update-2026-11-08-run1/run.json": "e23cb30e98529d90e9ab3c62253bc07ec5eaa55aa9985510fb0b72a894206fff",
+    "results/native-title-status-dense-gdn-2026-11-08-run1/run.json": "fbb7c42119ba0c551303f8ecef35fe93f8e314374bb1e5932c944c9d518f355a",
+    "results/native-environment-dense-gdn-2026-11-08-final/run.json": "4e1c6b3c0c46dbba3996360169ec85362365982feb6c8f07a6e4d7ac21c4c5d4",
+    "build-title-dense-gdn-v2/build.json": "ca8e2c99350c45fba903203f386137a1748ea330a1c8edcb178e9536f09f9eb5",
+    "build-title-dense-gdn-v2/deploy-owned/build.json": "03e1cf2281ec8ba65b4a17cd5da7a68149d03f3d5f3418635791983be66b178e",
+    "build-model-plan-v1/model-plan-build.json": "23aae9f60372a07304eaf8e565dac543f3f491420bcb37faec9ccb332961fd1d",
+    "build-app-api-guard-v3/app-api-build.json": "ac45e470c1ea12ffad68f861d823bccf5a245634458f3629909d18ce7df92671"
+  },
+  "passed": {
+    "release_ctest_suites": 15,
+    "clang_asan_ubsan_ctest_suites": 15,
+    "without_vulkan_ctest_suites": 13,
+    "gpu_workstation_operator_and_pipeline": {
+      "schema": "strata-native-vulkan-operator-check-v1",
+      "status": "ok",
+      "device": "Intel(R) Arc(tm) Graphics (MTL)",
+      "operator_cases": 54,
+      "scalar_comparisons": 3750777,
+      "worst_scaled_error": 1.63682463e-06,
+      "tolerance": 2e-05,
+      "ps5_gpu_tested": false,
+      "inference_available": false,
+      "generated_tokens": 0
+    },
+    "native_model_plan": {
+      "host": "<ps5-ip>",
+      "port": 9021,
+      "elf_sha256": "e35b24a19f82d09f5babeefae20df45bd1fef2998500b24368a74226776913a1",
+      "elf_bytes": 1406304,
+      "payload_sent": true,
+      "status": "ok",
+      "result": {
+        "schema": "strata-native-model-plan-v1",
+        "status": "ok",
+        "architecture": "qwen4exp",
+        "dense_matrices": 736,
+        "dense_matrix_bytes": 3684026880,
+        "expert_layers": 48,
+        "gdn_layers": 36,
+        "qsa_layers": 12,
+        "gdn_constants_loaded": 1482624,
+        "gdn_constants_fnv1a64": "c01d7c52b60d7baa",
+        "decay_min": -157.984985,
+        "decay_max": -0.000804733019,
+        "ps5_gpu_tested": false,
+        "inference_available": false,
+        "generated_tokens": 0
+      },
+      "elapsed_seconds": 0.499904099968262,
+      "source_elf": "ps5-native/build-model-plan-v1/strata-native-model-plan.elf",
+      "retained_elf": "payload.elf"
+    },
+    "native_title_cross_build": {
+      "path": "build-title-dense-gdn-v2",
+      "build_id": "3c3e931d4fb46e20d1be211c",
+      "files_sha256": {
+        "NOTICE.md": "bdce387a831d2a1b0927007a75d3b88bb83dff0c3a53973895f8bd83db7dc7e7",
+        "PS5_PayloadSDK-LICENSE.txt": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "PS5_Vulkan-LICENSE.txt": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+        "PS5_Vulkan-NOTICE.md": "bac9915c4c6e3c08f2c59e5ff7fb13108bd3bb9d0a2288654e14b91788f30ccd",
+        "RADV-LICENSES.txt": "c4e85d4a43310a11d67e31831ccf1d80f7afc4ebe57e76e559238ea5cd8dc9e8",
+        "RADV-PROVENANCE.txt": "e67c203441d8c95cc0e1ae58029c79f03e0d4095ea96bea60aeb32f35a9fde44",
+        "RADV-SOURCES.txt": "58e3b733b8c9526949a1fa0ce47d1363886031e5e2c4e44fbae43b6e1d4cbe94",
+        "eboot.bin": "578b15d31c5b26131d3ec6c6f563d08d50b0357b11bc70fe7611bb480598bbed",
+        "sce_module/libc.prx": "e6ff45d16adf687855cc3b33b0c8a4132b6504360b221e0a34c7e99fb3ba0036",
+        "sce_sys/param.json": "b411426961c92ae8e5b1863aed6aa6505d489ac073920bb5b6b15f83de5f3721"
+      },
+      "gpu_sources_sha256": {
+        "tests/test_vulkan_operators.cpp": "922e2e78feb38265c2d9ed51565999ad3d02fee24dc014f01df8db627d04f51a",
+        "src/vulkan_compute.cpp": "938a89f7991b39742fc35f8b7153cb119af0efd186aab5cea14cd1b12a80410f",
+        "src/gdn_compute.cpp": "41a9286a338670d50c0c8a7d22976080522b66a919949ef3454f5292c045595a",
+        "include/ps5_native/gdn_compute.hpp": "197bd706371c2053bc9b2fc02ab089bdef62f9d12f8dd586de267ca0e25f35b1",
+        "tests/gdn_pipeline_cases.hpp": "7fe70e7c6d5b6c528df4760f01bc115bed85be25d545e740a4b0b825706dbe46",
+        "src/dense_compute.cpp": "5bde3557617e2a78014f9375dac7253787b92355c2cf534049eb7c8bddf29b58",
+        "include/ps5_native/dense_compute.hpp": "f2d80233bbe074773196f3369b59ab58116032f59bfd31a07aa0895a079ed92b",
+        "src/expert_layout.cpp": "df543976b4f3ba3a4d446306ba82731442c2a296622607e3a92726f6a7685b73",
+        "include/ps5_native/expert_stream.hpp": "a067fddaddba6a74947ed44826842275c33027ca881b0c17214bd4a27c99c0f4",
+        "src/model_weights.cpp": "f7410d154b490aaa44834a5d5fc5940e3d3a8448fa85752357375be259e263b3",
+        "include/ps5_native/model_weights.hpp": "0fa0fe75b280f93896b9b0e0d977c56f98fb1aedec0a527b75ea3acbe6077341",
+        "tests/dense_pipeline_cases.hpp": "b1e7c97aadfd6a9db8a6c69e24d67b51aafc54a059e4e5f7c51bcdcdb86c52f8",
+        "tests/mixed_expert_reference.hpp": "02e887962fd87c5f7a736bc2a7006f9629f6ad8b6b619fc56ccb0072d787eb61",
+        "shaders/quant_rows.comp": "9932ae77ae467fcec4546a7a12305632250bd94b1b4d8e76d00aec137c939d82",
+        "shaders/elementwise.comp": "936b5868018414de159731f3fdde9ec15aef03f1aaf2bf1079a7ccddbb034181",
+        "shaders/rms_norm.comp": "0063998fa0538e1bf09cf13263e8293074b634388fcb60ca5767b8189d16f750",
+        "shaders/gdn_conv.comp": "2a8022ff575662ef5c911fde92ccca15f7141f3b240ceb5effc974e5182b5d12",
+        "shaders/gdn_prepare.comp": "0bcea47d6ee0a642f88e96599e65d673360d41a6764c07259abbfee66099108e",
+        "shaders/gdn_step.comp": "3fd2a10c804a85ff2a8e3d339b0a2a8e1bec396238881000f06c1f7bea2e5b5d",
+        "shaders/gdn_norm.comp": "18f47fc8ed2ca30daf214da40c623dc1f10bc14acd0aa2d9a9031652e6d88976",
+        "tools/compile_shaders.py": "8055338e9266dc989edf6530e1a036fee58d0bb735d54735341b45a921960f3b",
+        "CMakeLists.txt": "30984e6687dd8a57006dd665c0fb265dc5dd88734927ef1098a42fb3d2ca4798",
+        "tools/snapshot_gguf.py": "f330ff5bd687020e284f803dfd06d94f367348417f8df30118e94c99a958207c",
+        "include/ps5_native/vulkan_compute.hpp": "bdece887b963406767a991177032cbd1e9262a39fba0b76a9f30d1ce128ce6a3",
+        "tools/link_gpu_title.sh": "e5c5f3abd7dc613cb3aebc25ad8f10029a1736385722ba31ab491521bb117b5c"
+      },
+      "gpu_check_components": [
+        "quantized_rows",
+        "vector_operators",
+        "synthetic_gdn_sequence_and_state",
+        "synthetic_dense_residency_and_tiled_reads"
+      ]
+    },
+    "native_owned_update": {
+      "host": "<ps5-ip>",
+      "port": 9021,
+      "elf_sha256": "994d6e84a26817295da70c8d501371d6d99b282207d7e33a81882689354cf772",
+      "elf_bytes": 26629200,
+      "payload_sent": true,
+      "status": "ok",
+      "result": {
+        "schema": "strata-native-title-update-v1",
+        "status": "ok",
+        "title_id": "PPSA99584",
+        "previous_build_id": "c0c3d14417ec4e65fd5d5772",
+        "build_id": "3c3e931d4fb46e20d1be211c",
+        "phase": "publish",
+        "errno": 0,
+        "rollback_errno": 0,
+        "previous_verified_files": 10,
+        "new_verified_files": 10,
+        "published": true,
+        "backup_retained": true,
+        "backup_name": ".strata-PPSA99584-c0c3d14417ec4e65fd5d5772.backup",
+        "registered": false,
+        "launched": false,
+        "inference_available": false
+      },
+      "elapsed_seconds": 5.308040809992235,
+      "source_elf": "ps5-native/build-title-dense-gdn-v2/deploy-owned/update.elf",
+      "retained_elf": "payload.elf"
+    },
+    "native_status_read": {
+      "host": "<ps5-ip>",
+      "port": 9021,
+      "elf_sha256": "3e173cd712e5f07c52fe8d38263cbd3a64a6f1724d6b5e8f4c0107d6cc62b5ae",
+      "elf_bytes": 110744,
+      "payload_sent": true,
+      "status": "ok",
+      "result": {
+        "schema": "strata-native-title-status-v1",
+        "status": "ok",
+        "title_id": "PPSA99584",
+        "files": [
+          {
+            "path": "/data/homebrew/PPSA99584",
+            "errno": 0,
+            "bytes": 65536,
+            "directory": true,
+            "regular_file": false
+          },
+          {
+            "path": "/data/homebrew/PPSA99584/eboot.bin",
+            "errno": 0,
+            "bytes": 25084108,
+            "directory": false,
+            "regular_file": true
+          },
+          {
+            "path": "/system_ex/app/PPSA99584",
+            "errno": 2,
+            "bytes": 0,
+            "directory": false,
+            "regular_file": false
+          },
+          {
+            "path": "/system_ex/app/PPSA99584/sce_sys/param.json",
+            "errno": 2,
+            "bytes": 0,
+            "directory": false,
+            "regular_file": false
+          },
+          {
+            "path": "/data/homebrew/PPSA99584/sce_sys/icon0.png",
+            "errno": 2,
+            "bytes": 0,
+            "directory": false,
+            "regular_file": false
+          }
+        ],
+        "selected_loader_log_rows": [
+          "[04:12:25] ShadowMount+ v1.6test8-fix1 exFAT/UFS/PFS/LVD/MD. FW: 9.60. Build: Apr  5 2026 07:55:30. Thx to VoidWhisper/Gezine/Earthonion/EchoStretch/Drakmor",
+          "[04:12:25]   [CFG] loaded: debug=1 quiet=0 ro=1 force=0 app_install_all=0 app_install_all_forced=0 scan_depth=1 legacy_recursive_scan_forced=0 backport_fakelib=1 kstuff_game_auto_toggle=1 kstuff_crash_detection=0 kstuff_pause_delay_image_s=25 kstuff_pause_delay_direct_s=15 exfat_backend=LVD ufs_backend=LVD lvd_sec(exfat=512 ufs=4096 pfs=4096) md_sec(exfat=512 ufs=512) scan_interval_s=60 stability_wait_s=10 scan_paths=33 image_rules=0 kstuff_no_pause=0 kstuff_delay_rules=0",
+          "[04:12:25] NOTIFY: ShadowMount+ v1.6test8-fix1 exFAT/UFS/PFS",
+          "[04:12:33] [STARTUP] scanner startup sync begin",
+          "[04:12:33]   [SCAN] pre-scan cleanup begin",
+          "[04:12:33]   [SCAN] pre-scan cleanup: prune_game_cache",
+          "[04:12:33]   [SCAN] pre-scan cleanup: cleanup_mount_links",
+          "[04:12:33]   [SCAN] pre-scan cleanup: cleanup_stale_image_mounts",
+          "[04:12:33]   [SCAN] pre-scan cleanup: prune_path_state",
+          "[04:12:33]   [SCAN] pre-scan cleanup done",
+          "[04:12:38] [STARTUP] scanner startup sync done",
+          "[04:13:24] [SCAN] running targeted scan for /mnt/usb1",
+          "[04:13:24] [SCAN] running targeted scan for /mnt/usb0",
+          "[04:49:51] [SHUTDOWN] stop requested during scanner wait"
+        ],
+        "log_open_errno": 0,
+        "log_bytes_read": 43671,
+        "selected_scan_config_rows": [],
+        "inference_available": false
+      },
+      "elapsed_seconds": 0.13957814301829785,
+      "source_elf": "ps5-native/build-title-dense-gdn-v2/deploy-owned/status.elf",
+      "retained_elf": "payload.elf"
+    },
+    "native_environment_read": {
+      "host": "<ps5-ip>",
+      "port": 9021,
+      "elf_sha256": "bb4aa4185be12062f6f83f32352ac2d90c01da9ed9e9f6e03f8d0e5bea428217",
+      "elf_bytes": 111016,
+      "payload_sent": true,
+      "status": "ok",
+      "result": {
+        "schema": "strata-native-environment-v1",
+        "status": "ok",
+        "unix_time": 1794162611,
+        "directories": [
+          {
+            "path": "/data",
+            "open_errno": 0,
+            "entries": [
+              {
+                "name": "shadowmount",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 65536,
+                "mtime": 1780596745
+              },
+              {
+                "name": "linuxdebug",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 65536,
+                "mtime": 1793539874
+              },
+              {
+                "name": "etaHEN",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 65536,
+                "mtime": 1780596752
+              },
+              {
+                "name": "itemzflow",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 65536,
+                "mtime": 1778402376
+              },
+              {
+                "name": "PS5Xplorer",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 65536,
+                "mtime": 1778403739
+              },
+              {
+                "name": "homebrew",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 65536,
+                "mtime": 1794162598
+              },
+              {
+                "name": "strata-native",
+                "stat_rc": 0,
+                "mode": 493,
+                "bytes": 65536,
+                "mtime": 1794140332
+              }
+            ],
+            "limit_reached": false
+          },
+          {
+            "path": "/data/homebrew",
+            "open_errno": 0,
+            "entries": [
+              {
+                "name": "PPSA99000",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 65536,
+                "mtime": 1793739688
+              },
+              {
+                "name": ".strata-PPSA99584-504049d6655ddd23214ee15c.backup",
+                "stat_rc": 0,
+                "mode": 493,
+                "bytes": 65536,
+                "mtime": 1794148972
+              },
+              {
+                "name": ".strata-PPSA99584-10578c886ee4b2abb4844682.backup",
+                "stat_rc": 0,
+                "mode": 448,
+                "bytes": 65536,
+                "mtime": 1794144442
+              },
+              {
+                "name": ".strata-PPSA99584-8a53a5f5b1fb1f0919680210.backup",
+                "stat_rc": 0,
+                "mode": 493,
+                "bytes": 65536,
+                "mtime": 1794160204
+              },
+              {
+                "name": ".strata-PPSA99584-12e426b7b7ef4f358ada14d8.backup",
+                "stat_rc": 0,
+                "mode": 493,
+                "bytes": 65536,
+                "mtime": 1794156537
+              },
+              {
+                "name": "PPSA99584",
+                "stat_rc": 0,
+                "mode": 493,
+                "bytes": 65536,
+                "mtime": 1794162597
+              },
+              {
+                "name": ".strata-PPSA99584-c0c3d14417ec4e65fd5d5772.backup",
+                "stat_rc": 0,
+                "mode": 493,
+                "bytes": 65536,
+                "mtime": 1794161932
+              }
+            ],
+            "limit_reached": false
+          },
+          {
+            "path": "/data/etaHEN",
+            "open_errno": 0,
+            "entries": [
+              {
+                "name": "etaHEN.bin",
+                "stat_rc": 0,
+                "mode": 438,
+                "bytes": 17690360,
+                "mtime": 1780596748
+              },
+              {
+                "name": "plugins",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 65536,
+                "mtime": 1778402367
+              },
+              {
+                "name": "payloads",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 65536,
+                "mtime": 1778402141
+              },
+              {
+                "name": "daemons",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 65536,
+                "mtime": 1778402144
+              },
+              {
+                "name": "assets",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 65536,
+                "mtime": 1778402141
+              },
+              {
+                "name": "games",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 65536,
+                "mtime": 1780595781
+              },
+              {
+                "name": "etahen.png",
+                "stat_rc": 0,
+                "mode": 438,
+                "bytes": 8715,
+                "mtime": 1778402141
+              },
+              {
+                "name": "etaHEN_util_daemon.log",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 678,
+                "mtime": 1780598996
+              },
+              {
+                "name": "etaHEN.log",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 3663,
+                "mtime": 1780598734
+              },
+              {
+                "name": "config.ini",
+                "stat_rc": 0,
+                "mode": 511,
+                "bytes": 165,
+                "mtime": 1778402145
+              },
+              {
+                "name": "playtime.bin",
+                "stat_rc": 0,
+                "mode": 438,
+                "bytes": 126,
+                "mtime": 1780598734
+              }
+            ],
+            "limit_reached": false
+          },
+          {
+            "path": "/data/shadowmount",
+            "open_errno": 0,
+            "entries": [
+              {
+                "name": "config.ini",
+                "stat_rc": 0,
+                "mode": 438,
+                "bytes": 4000,
+                "mtime": 1778402137
+              },
+              {
+                "name": "debug.log.1",
+                "stat_rc": 0,
+                "mode": 438,
+                "bytes": 167692,
+                "mtime": 1780596656
+              },
+              {
+                "name": "smp_icon.png",
+                "stat_rc": 0,
+                "mode": 438,
+                "bytes": 11058,
+                "mtime": 1778402138
+              },
+              {
+                "name": "debug.log",
+                "stat_rc": 0,
+                "mode": 438,
+                "bytes": 43671,
+                "mtime": 1780598991
+              }
+            ],
+            "limit_reached": false
+          },
+          {
+            "path": "/data/homebrew/PPSA99584",
+            "open_errno": 0,
+            "entries": [
+              {
+                "name": "sce_sys",
+                "stat_rc": 0,
+                "mode": 493,
+                "bytes": 65536,
+                "mtime": 1794162597
+              },
+              {
+                "name": "sce_module",
+                "stat_rc": 0,
+                "mode": 493,
+                "bytes": 65536,
+                "mtime": 1794162597
+              },
+              {
+                "name": "NOTICE.md",
+                "stat_rc": 0,
+                "mode": 420,
+                "bytes": 1378,
+                "mtime": 1794162597
+              },
+              {
+                "name": "PS5_PayloadSDK-LICENSE.txt",
+                "stat_rc": 0,
+                "mode": 420,
+                "bytes": 35149,
+                "mtime": 1794162597
+              },
+              {
+                "name": "PS5_Vulkan-LICENSE.txt",
+                "stat_rc": 0,
+                "mode": 420,
+                "bytes": 35149,
+                "mtime": 1794162597
+              },
+              {
+                "name": "PS5_Vulkan-NOTICE.md",
+                "stat_rc": 0,
+                "mode": 420,
+                "bytes": 7410,
+                "mtime": 1794162597
+              },
+              {
+                "name": "RADV-LICENSES.txt",
+                "stat_rc": 0,
+                "mode": 420,
+                "bytes": 50512,
+                "mtime": 1794162597
+              },
+              {
+                "name": "RADV-PROVENANCE.txt",
+                "stat_rc": 0,
+                "mode": 420,
+                "bytes": 348,
+                "mtime": 1794162597
+              },
+              {
+                "name": "RADV-SOURCES.txt",
+                "stat_rc": 0,
+                "mode": 420,
+                "bytes": 226,
+                "mtime": 1794162597
+              },
+              {
+                "name": "eboot.bin",
+                "stat_rc": 0,
+                "mode": 420,
+                "bytes": 25084108,
+                "mtime": 1794162597
+              }
+            ],
+            "limit_reached": false
+          },
+          {
+            "path": "/data/homebrew/PPSA99584/sce_sys",
+            "open_errno": 0,
+            "entries": [
+              {
+                "name": "param.json",
+                "stat_rc": 0,
+                "mode": 420,
+                "bytes": 673,
+                "mtime": 1794162597
+              }
+            ],
+            "limit_reached": false
+          },
+          {
+            "path": "/data/homebrew/PPSA99584/sce_module",
+            "open_errno": 0,
+            "entries": [
+              {
+                "name": "libc.prx",
+                "stat_rc": 0,
+                "mode": 420,
+                "bytes": 1284674,
+                "mtime": 1794162597
+              }
+            ],
+            "limit_reached": false
+          }
+        ],
+        "other_title_metadata": {
+          "open_errno": 0,
+          "bytes": 864,
+          "text": "{\n  \"ageLevel\": {\n    \"default\": 0\n  },\n  \"applicationCategoryType\": 0,\n  \"applicationDrmType\": \"free\",\n  \"attribute\": 1644167168,\n  \"attribute2\": 0,\n  \"attribute3\": 1048576,\n  \"conceptId\": \"99000\",\n  \"contentBadgeType\": 1,\n  \"contentId\": \"UP9000-PPSA99000_00-PROSPEROSTORE000\",\n  \"contentVersion\": \"01.000.116\",\n  \"downloadDataSize\": 256,\n  \"gameIntent\": {\n    \"permittedIntents\": [\n      {\n        \"intentType\": \"launchActivity\"\n      }\n    ]\n  },\n  \"localizedParameters\": {\n    \"defaultLanguage\": \"en-US\",\n    \"en-US\": {\n      \"titleName\": \"ProsperoStore\"\n    }\n  },\n  \"masterVersion\": \"01.00\",\n  \"pubtools\": {\n    \"creationDate\": \"2026-08-22 00:00:00\",\n    \"loudnessSnd0\": \"-28.00\",\n    \"toolVersion\": \"2.00\"\n  },\n  \"requiredSystemSoftwareVersion\": \"0x0000000000000000\",\n  \"sdkVersion\": \"0x0000000000000000\",\n  \"titleId\": \"PPSA99000\",\n  \"versionFileUri\": \"\"\n}\n"
+        },
+        "processes": [
+          {
+            "pid": 143,
+            "name": "payload.elf"
+          },
+          {
+            "pid": 134,
+            "name": "payload.elf"
+          },
+          {
+            "pid": 133,
+            "name": "payload.elf"
+          },
+          {
+            "pid": 92,
+            "name": "payload.elf"
+          },
+          {
+            "pid": 82,
+            "name": "elfldr.elf"
+          },
+          {
+            "pid": 81,
+            "name": "SceAIO"
+          },
+          {
+            "pid": 80,
+            "name": "SceAIO"
+          },
+          {
+            "pid": 79,
+            "name": "SceNKWebProcess"
+          },
+          {
+            "pid": 78,
+            "name": "SceNKNetworkProcess"
+          },
+          {
+            "pid": 77,
+            "name": "SceNKUIProcess"
+          },
+          {
+            "pid": 76,
+            "name": "SceVideoCore2K"
+          },
+          {
+            "pid": 75,
+            "name": "webrtc_daemon.self"
+          },
+          {
+            "pid": 74,
+            "name": "fs_cleaner.elf"
+          },
+          {
+            "pid": 73,
+            "name": "SceDiscordDaemon"
+          },
+          {
+            "pid": 72,
+            "name": "SceVrTrackerDaemon"
+          },
+          {
+            "pid": 71,
+            "name": "SceSystemLogger2"
+          },
+          {
+            "pid": 70,
+            "name": "SceJSCd"
+          },
+          {
+            "pid": 69,
+            "name": "SceRedisServer"
+          },
+          {
+            "pid": 68,
+            "name": "SceVoiceAndAgent"
+          },
+          {
+            "pid": 67,
+            "name": "SceSocialScreenMgr"
+          },
+          {
+            "pid": 66,
+            "name": "SceSpZeroConf"
+          },
+          {
+            "pid": 65,
+            "name": "ScePsNowClientDaemo"
+          },
+          {
+            "pid": 64,
+            "name": "SceMediaCoreServer"
+          },
+          {
+            "pid": 63,
+            "name": "ScePartyDaemon"
+          },
+          {
+            "pid": 62,
+            "name": "SceGameLiveStreamin"
+          },
+          {
+            "pid": 61,
+            "name": "SceUpdatePupUtil"
+          },
+          {
+            "pid": 60,
+            "name": "SceRemotePlay"
+          },
+          {
+            "pid": 59,
+            "name": "SceAvCapture"
+          },
+          {
+            "pid": 58,
+            "name": "SceShellUI"
+          },
+          {
+            "pid": 57,
+            "name": "SceShellCore"
+          },
+          {
+            "pid": 56,
+            "name": "AgcCompositor.elf"
+          },
+          {
+            "pid": 55,
+            "name": "orbis_audiod.elf"
+          },
+          {
+            "pid": 53,
+            "name": "SceBtDriver"
+          },
+          {
+            "pid": 52,
+            "name": "SceSysCore.elf"
+          },
+          {
+            "pid": 51,
+            "name": "SceMd32"
+          },
+          {
+            "pid": 50,
+            "name": "SceSysAvControl.elf"
+          },
+          {
+            "pid": 49,
+            "name": "usb"
+          },
+          {
+            "pid": 48,
+            "name": "SceSvmd"
+          },
+          {
+            "pid": 47,
+            "name": "SceSwd"
+          },
+          {
+            "pid": 46,
+            "name": "SceVnlru"
+          },
+          {
+            "pid": 45,
+            "name": "SceSyncer"
+          },
+          {
+            "pid": 44,
+            "name": "SceBufdaemon2"
+          },
+          {
+            "pid": 43,
+            "name": "SceBufdaemon1"
+          },
+          {
+            "pid": 42,
+            "name": "SceBufdaemon0"
+          },
+          {
+            "pid": 41,
+            "name": "SceBufSpacedaemon2"
+          },
+          {
+            "pid": 40,
+            "name": "SceBufSpacedaemon1"
+          },
+          {
+            "pid": 39,
+            "name": "SceBufSpacedaemon0"
+          },
+          {
+            "pid": 38,
+            "name": "SceVmObjStat"
+          },
+          {
+            "pid": 37,
+            "name": "localpagedaemon"
+          },
+          {
+            "pid": 36,
+            "name": "SceSwapDev"
+          },
+          {
+            "pid": 35,
+            "name": "pagedaemon"
+          },
+          {
+            "pid": 34,
+            "name": "SceSsdHealthKeeper"
+          },
+          {
+            "pid": 33,
+            "name": "SceTlswIntr"
+          },
+          {
+            "pid": 32,
+            "name": "SceTlswAsync"
+          },
+          {
+            "pid": 31,
+            "name": "SceTlswCtrl"
+          },
+          {
+            "pid": 30,
+            "name": "SceGbeMtsPhyCtrl"
+          },
+          {
+            "pid": 29,
+            "name": "SceGbeMtsCtrl"
+          },
+          {
+            "pid": 28,
+            "name": "SceIccThermal"
+          },
+          {
+            "pid": 27,
+            "name": "SceIccnvs"
+          },
+          {
+            "pid": 26,
+            "name": "SceDaThrd"
+          },
+          {
+            "pid": 25,
+            "name": "SceMd0"
+          },
+          {
+            "pid": 24,
+            "name": "rand_harvestq"
+          },
+          {
+            "pid": 23,
+            "name": "SceNetemuWorker"
+          },
+          {
+            "pid": 22,
+            "name": "SceCameraSdma"
+          },
+          {
+            "pid": 21,
+            "name": "SceCameraDriverMain"
+          },
+          {
+            "pid": 20,
+            "name": "SceUmcWorker"
+          },
+          {
+            "pid": 19,
+            "name": "SceVcnProc"
+          },
+          {
+            "pid": 18,
+            "name": "ScePciStatusScanner"
+          },
+          {
+            "pid": 17,
+            "name": "SceAvControlThread"
+          },
+          {
+            "pid": 9,
+            "name": "SceSflash"
+          },
+          {
+            "pid": 8,
+            "name": "SceIccNotification"
+          },
+          {
+            "pid": 7,
+            "name": "cam"
+          },
+          {
+            "pid": 6,
+            "name": "SceHidMain"
+          },
+          {
+            "pid": 5,
+            "name": "SceHidAuth"
+          },
+          {
+            "pid": 4,
+            "name": "SceHmd2LogThread"
+          },
+          {
+            "pid": 3,
+            "name": "SceHmd2ImuThread"
+          },
+          {
+            "pid": 2,
+            "name": "SceHdmiEvent"
+          },
+          {
+            "pid": 16,
+            "name": "geom"
+          },
+          {
+            "pid": 15,
+            "name": "intr"
+          },
+          {
+            "pid": 14,
+            "name": "SceCpuRv"
+          },
+          {
+            "pid": 13,
+            "name": "SceIdleCpuRv"
+          },
+          {
+            "pid": 12,
+            "name": "SceCompanion"
+          },
+          {
+            "pid": 11,
+            "name": "idle"
+          },
+          {
+            "pid": 1,
+            "name": "mini-syscore.elf"
+          },
+          {
+            "pid": 10,
+            "name": "SceAudit"
+          },
+          {
+            "pid": 0,
+            "name": "kernel"
+          }
+        ],
+        "process_errno": 0,
+        "process_bytes": 94256,
+        "big_app_id": 4294967295,
+        "title_rc": -1,
+        "running_title": "",
+        "read_only": true,
+        "inference_available": false
+      },
+      "elapsed_seconds": 0.15062839997699484,
+      "source_elf": "ps5-native/build-environment-v4/strata-native-environment.elf",
+      "retained_elf": "payload.elf"
+    }
+  },
+  "failed": {
+    "ordinary_system_service_launch": {
+      "schema": "strata-native-title-run-v1",
+      "title_id": "PPSA99584",
+      "build_id": "8a53a5f5b1fb1f0919680210",
+      "status": "error",
+      "title_execution_confirmed": false,
+      "shutdown_confirmed": false,
+      "inference_available": false,
+      "launch_result": {
+        "schema": "strata-native-title-launch-v1",
+        "status": "error",
+        "title_id": "PPSA99584",
+        "build_id": "8a53a5f5b1fb1f0919680210",
+        "user_init_rc": 0,
+        "user_rc": 0,
+        "launch_called": true,
+        "launch_rc": -2137784271,
+        "launch_rc_hex": "0x80940031",
+        "method": "system-service-login",
+        "user_id": 515310723,
+        "running_app_id": 4294967295,
+        "another_app_running": false,
+        "already_running": false,
+        "title_execution_confirmed": false
+      },
+      "error": "launch request failed; no title callback; title execution and shutdown are unconfirmed"
+    },
+    "app_api_probe_1": {
+      "host": "<ps5-ip>",
+      "port": 9021,
+      "elf_sha256": "05593daf80187e5de8eda70e6cbf5f9ce8bfc7cc575ac59c33461d901b5b4f8e",
+      "elf_bytes": 110680,
+      "payload_sent": true,
+      "status": "error",
+      "error": "timed out",
+      "elapsed_seconds": 20.020689755969215,
+      "source_elf": "ps5-native/build-app-api-v1/strata-native-app-api.elf",
+      "retained_elf": "payload.elf"
+    },
+    "app_api_probe_2": {
+      "host": "<ps5-ip>",
+      "port": 9021,
+      "elf_sha256": "4ccdebfa129c8880c7671d7d8ccae3f4b0ff45af0517bc6b0ce5ec50ce2192b2",
+      "elf_bytes": 110880,
+      "payload_sent": true,
+      "status": "error",
+      "error": "timed out",
+      "elapsed_seconds": 15.015292052004952,
+      "source_elf": "ps5-native/build-app-api-v2/strata-native-app-api.elf",
+      "retained_elf": "payload.elf"
+    }
+  },
+  "not_run": [
+    "Native GPU dispatch",
+    "Current test-title launch: registration remains absent",
+    "Real transformer forward pass or logits",
+    "Tokenizer/sampling/full generation",
+    "Inference server",
+    "Decode/prefill throughput",
+    "1000 generated-token benchmark",
+    "New TSan run",
+    "Firmware guard on-console execution"
+  ],
+  "limits": [
+    "Real model planning is not native GPU inference or full executor admission.",
+    "GPU numerical checks use synthetic weights on Intel Arc MTL; no PS5 GPU correctness/performance is established.",
+    "GDN inputs are projected QKV/z/alpha/beta; the surrounding transformer graph is unfinished.",
+    "Dense execution is synchronous and bounded; no asynchronous decode/prefill speedup is claimed.",
+    "QSA, hyper connections, routing/full MoE, session budgets, tokenizer, sampling and generation remain.",
+    "GSQ-RCO rotations/transforms/scales still need full execution integration and parity.",
+    "Original GGUF arrays retain 64 samples, insufficient for the complete tokenizer vocabulary.",
+    "Stuck probe PID 134 and separately listed PID 133 were not terminated; first probe PID was not directly recorded. Never touch unrelated old PID 92.",
+    "AppInstUtil module probing is now guarded off on firmware 12+ or an unknown firmware; its guarded build is cross-compiled only.",
+    "Another agent owns the root/Linux changes. No files outside ps5-native were edited by this work."
+  ],
+  "registration": "Unavailable through the ordinary paths tried; installed/enabled compatible native title launcher information is pending from the user.",
+  "inference_available": false,
+  "generated_tokens": 0,
+  "ps5_gpu_tested": false,
+  "commit_created": false
+}

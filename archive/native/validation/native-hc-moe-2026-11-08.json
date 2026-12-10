@@ -1,0 +1,154 @@
+{
+  "schema": "strata-native-hc-moe-validation-v1",
+  "created_utc": "2026-11-08T18:17:31.865728+00:00",
+  "target": "Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS",
+  "model_manifest": "models/iq2-xs.json",
+  "architecture": "qwen4exp",
+  "activation_contract": "FP32; CPU HC norm sum-of-squares uses FP64; not bit parity with GPU reductions",
+  "source_sha256": {
+    "CMakeLists.txt": "206670cc90897fdd36e26e01fa61c52db07f5b42ef8bedfe0d706f1717b10e24",
+    "src/hc_compute.cpp": "9d1b47492c145870ad6bbf934a3f7e0cd96ddbba43c1c58ac89f53ff56caa0f7",
+    "src/moe_compute.cpp": "c060ad6605e857cd9463787c3e2e37965e3062b1408951913ad4c63ad8df253d",
+    "src/gdn_layer_compute.cpp": "02966488e83920da64e204a2d69f5859313f85c5fbe25936c57912353f4c0fb5",
+    "src/model_weights.cpp": "6fe11d9ce5ed8fed4c1f7182520f05a630e4821fc42ef6ff302f4e6ab4e09d4f",
+    "src/model_plan.cpp": "6085bc35de98a241c05d5bd9179f520044065ef5d53cce868acd82c2d9e95f5f",
+    "src/expert_compute.cpp": "429fcbc05b4ffa535d2b74f7a3d499f71e2950e8e541833724b108f18a72b416",
+    "include/ps5_native/hc_compute.hpp": "4b7be529b22fab5e0703de12f65f9a92a22a05e201255118446349d0e8ed9156",
+    "include/ps5_native/moe_compute.hpp": "eefa1f078501355c5a9fa96ea9e6aeafc6123e9e3ea124e84d4f2bf57a107e4c",
+    "include/ps5_native/gdn_layer_compute.hpp": "d61aa48e0d84ff94e9e6f8ea4a965a710b3e7824d513e0af306cb840fb3661ec",
+    "include/ps5_native/model_weights.hpp": "04141eb9c1e9dadeedfdba0dabbaba0330da670738c4fd676c03ce129aa6594d",
+    "include/ps5_native/expert_compute.hpp": "a7c85ae5cac92673f95898cb600fe937ca302acac5bfe7234e23fa9818dc7525",
+    "tests/model_pipeline_cases.hpp": "0247ae15f6c8cc5b4654c02d9d7cc965d65e075dd49da81533accac6d6eaeb5a",
+    "tests/test_vulkan_operators.cpp": "91fe73c3f72f156d9d2ad98f6676c511ac6af6341721f06e01407525bb743096",
+    "tests/test_model_weights.cpp": "ceb442f3f1eb7c0882d10c1562c234b237fcd48dfed09460f3161ea1d5812c46",
+    "tests/test_model_weights.py": "39f5d9daac509fe887afc0acde04b2d886847d41389d764aeb8909fe1380d334",
+    "tools/build_title.py": "5fe9308e96f94affd99da41aa434d5402ce9e84a3e9863a37f1c4467219aba79"
+  },
+  "host_checks": {
+    "release": {
+      "passed": 15,
+      "failed": 0,
+      "log": "results/native-hc-moe-2026-11-08/release-ctest.log"
+    },
+    "asan_ubsan": {
+      "passed": 15,
+      "failed": 0,
+      "log": "results/native-hc-moe-2026-11-08/sanitizer-ctest-final.log"
+    },
+    "no_vulkan": {
+      "passed": 13,
+      "failed": 0,
+      "log": "results/native-hc-moe-2026-11-08/no-vulkan-ctest.log"
+    }
+  },
+  "host_gpu": {
+    "schema": "strata-native-vulkan-operator-check-v1",
+    "status": "ok",
+    "device": "Intel(R) Arc(tm) Graphics (MTL)",
+    "operator_cases": 79,
+    "scalar_comparisons": 4890534,
+    "worst_scaled_error": 1.63682463e-06,
+    "tolerance": 2e-05,
+    "ps5_gpu_tested": false,
+    "inference_available": false,
+    "generated_tokens": 0
+  },
+  "native_planner": {
+    "host": "<ps5-ip>",
+    "port": 9021,
+    "elf_sha256": "d7201143b6a04622925fd56f399f1ccb5a0c397c9e60601519e00a8a3fec472c",
+    "elf_bytes": 1407648,
+    "payload_sent": true,
+    "status": "ok",
+    "result": {
+      "schema": "strata-native-model-plan-v2",
+      "status": "ok",
+      "architecture": "qwen4exp",
+      "dense_matrices": 736,
+      "dense_matrix_bytes": 3684026880,
+      "expert_layers": 48,
+      "gdn_layers": 36,
+      "qsa_layers": 12,
+      "gdn_constants_loaded": 1482624,
+      "gdn_constants_fnv1a64": "c01d7c52b60d7baa",
+      "decay_min": -157.984985,
+      "decay_max": -0.000804733019,
+      "hc_mixers": 97,
+      "moe_plans": 48,
+      "hc_gamma_values": 993280,
+      "shared_gate_values": 122880,
+      "hc_and_shared_fnv1a64": "00b22d8c3966d240",
+      "hc_gamma_min": -4.9375,
+      "hc_gamma_max": 13.375,
+      "possible_transform_metadata_keys": [],
+      "ps5_gpu_tested": false,
+      "inference_available": false,
+      "generated_tokens": 0
+    },
+    "elapsed_seconds": 0.551155247958377,
+    "source_elf": "ps5-native/build-model-plan-hc-moe-v2/strata-native-model-plan.elf",
+    "retained_elf": "payload.elf"
+  },
+  "native_planner_evidence": "results/native-model-plan-hc-moe-2026-11-08-run2/",
+  "native_title_build": "build-title-hc-moe-v2/build.json",
+  "native_title_update": {
+    "host": "<ps5-ip>",
+    "port": 9021,
+    "elf_sha256": "ee14e1b9fd437c3ed3d77e68b65d4c3752a9bea014b5500a38a43d744e655958",
+    "elf_bytes": 26743888,
+    "payload_sent": true,
+    "status": "ok",
+    "result": {
+      "schema": "strata-native-title-update-v1",
+      "status": "ok",
+      "title_id": "PPSA99584",
+      "previous_build_id": "3c3e931d4fb46e20d1be211c",
+      "build_id": "d6b029f75b9ca43bdff153de",
+      "phase": "publish",
+      "errno": 0,
+      "rollback_errno": 0,
+      "previous_verified_files": 10,
+      "new_verified_files": 10,
+      "published": true,
+      "backup_retained": true,
+      "backup_name": ".strata-PPSA99584-3c3e931d4fb46e20d1be211c.backup",
+      "registered": false,
+      "launched": false,
+      "inference_available": false
+    },
+    "elapsed_seconds": 6.72756395599572,
+    "source_elf": "ps5-native/build-title-hc-moe-v2/deploy-owned/update.elf",
+    "retained_elf": "payload.elf"
+  },
+  "native_title_update_evidence": "results/native-hc-moe-title-update-2026-11-08-run2/",
+  "native_title_status_evidence": "results/native-title-status-hc-moe-2026-11-08-run1/",
+  "native_environment_evidence": "results/native-environment-hc-moe-2026-11-08-run1/",
+  "references": [
+    {
+      "url": "https://raw.githubusercontent.com/ggml-org/llama.cpp/3cf03257/src/models/qwen4exp.cpp",
+      "local": "build-deps/qwen4exp-3cf03257.cpp",
+      "sha256": "863b5df1a53dd132ff994f1b44dcd1c88a2eecd4ad4e031817104c67c03139ac"
+    },
+    {
+      "url": "https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF/raw/ed59f92082b1e93c0e96d60a8b11aab089b52f09/README.md",
+      "local": "build-deps/iq2xs-pinned-README.md",
+      "sha256": "71496aac3c9126085519dbe3aa82e46eb9f5749ee122b089a66182a94b0db6a3"
+    }
+  ],
+  "ps5_gpu_tested": false,
+  "full_model_forward_tested": false,
+  "generated_tokens": 0,
+  "native_throughput_measured": false,
+  "tsan_run": false,
+  "remaining": [
+    "title registration / compatible launcher",
+    "native GPU qualification",
+    "QSA/cache/indexer",
+    "PLE and ngram lookup/recurrence",
+    "embedding/final head integration",
+    "outer model/session memory planning",
+    "complete tokenizer beyond retained metadata samples",
+    "sampling and generation loop",
+    "full-model numerical qualification"
+  ]
+}

@@ -1,0 +1,13 @@
+# PS5 LLM OS: the PS5's Ethernet port by DHCP. ClientIdentifier=mac sends the DHCP client id NetworkManager sends
+# (01:<MAC>), so a router that knew the console under the ps5-linux image hands out the same address again.
+[Match]
+Type=ether
+Name=en* eth*
+
+[Network]
+DHCP=yes
+
+[DHCPv4]
+ClientIdentifier=mac
+SendHostname=yes
+UseDomains=no

@@ -1,0 +1,81 @@
+# Ubuntu 26.04 ("resolute") packages of the PS5 LLM OS, installed by mmdebstrap --variant=minbase (build-ssd.sh).
+# One per line; '#' starts a comment. ROCm comes from AMD's repository afterwards (configure.sh).
+# base system
+systemd
+systemd-sysv
+udev
+dbus
+libpam-systemd
+systemd-timesyncd
+systemd-zram-generator
+linux-sysctl-defaults
+linux-firmware
+login
+passwd
+sudo
+sudo-rs
+kmod
+tzdata
+# network and remote access
+iproute2
+iputils-ping
+netbase
+openssh-server
+curl
+wget
+ca-certificates
+rsync
+# tools
+less
+nano
+procps
+psmisc
+lsof
+file
+gawk
+pciutils
+usbutils
+zstd
+xz-utils
+bzip2
+unzip
+jq
+bc
+screen
+git
+bash-completion
+dosfstools
+e2fsprogs
+fdisk
+gdisk
+parted
+# building the engine (ROCm's clang does the GPU code)
+cmake
+ninja-build
+make
+build-essential
+pkg-config
+perl
+liburi-perl
+libfile-basedir-perl
+libnuma1
+libelf1t64
+libdrm-amdgpu1
+libdrm2
+libdrm-dev
+libzstd1
+zlib1g
+libtinfo6
+libncurses-dev
+# Strata's server
+python3
+python3-venv
+python3-jinja2
+python3-markupsafe
+python3-psutil
+python3-regex
+python3-numpy
+python3-pil
+python3-jsonschema
+python3-requests
+python3-yaml

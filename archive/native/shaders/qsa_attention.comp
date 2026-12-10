@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: MIT
+// QSA attention over CPU-selected cells. One workgroup per query head.
+// binding0: [head][2*dim] normalized query + gate
+// binding1: [cell][2 * kv_heads*dim] normalized keys then values
+// binding2: [head][dim] gated attention output
+// binding3: selected cell IDs (uint)
+#version 450
+layout(local_size_x = 64) in;
+layout(set=0,binding=0,std430) readonly buffer QueryGate { float qg[]; };
+layout(set=0,binding=1,std430) readonly buffer Kv { float kv[]; };
+layout(set=0,binding=2,std430) writeonly buffer Output { float outv[]; };
+layout(set=0,binding=3,std430) readonly buffer Selected { uint selected[]; };
+layout(push_constant,std430) uniform Params {
+    uint width, rows, tokens, type, row_bytes, byte_offset, mode, experts;
+    uint out_rows, out_row_offset;
+    float epsilon;
+} p;
+// 4096 cells covers the real pack's 2048 top-k plus the incomplete block.
+shared float scores[4096];
+shared float reduce_values[64];
+
+void main() {
+    const uint head = gl_WorkGroupID.x;
+    const uint lane = gl_LocalInvocationID.x;
+    if (head >= p.rows) return;
+    const uint dim = p.width;
+    const uint kv_heads = p.type;
+    const uint width = p.row_bytes;
+    const uint kv_width = kv_heads * dim;
+    const uint query_base = head * 2u * dim;
+    const uint key_head = head / (p.rows / kv_heads);
+
+    float local_max = -1e30;
+    for (uint j = lane; j < width; j += 64u) {
+        const uint cell = selected[j];
+        const uint base = cell * 2u * kv_width + key_head * dim;
+        float dot = 0.0;
+        for (uint d = 0; d < dim; ++d) dot += qg[query_base + d] * kv[base + d];
+        const float score = dot * p.epsilon;
+        scores[j] = score;
+        local_max = max(local_max, score);
+    }
+    reduce_values[lane] = local_max;
+    barrier();
+    for (uint step = 32u; step != 0u; step >>= 1) {
+        if (lane < step) reduce_values[lane] = max(reduce_values[lane], reduce_values[lane + step]);
+        barrier();
+    }
+    const float maximum = reduce_values[0];
+    barrier();
+
+    float local_sum = 0.0;
+    for (uint j = lane; j < width; j += 64u) {
+        const float value = exp(scores[j] - maximum);
+        scores[j] = value;
+        local_sum += value;
+    }
+    reduce_values[lane] = local_sum;
+    barrier();
+    for (uint step = 32u; step != 0u; step >>= 1) {
+        if (lane < step) reduce_values[lane] += reduce_values[lane + step];
+        barrier();
+    }
+    const float denominator = reduce_values[0];
+    barrier();
+
+    for (uint d = lane; d < dim; d += 64u) {
+        float sum = 0.0;
+        for (uint j = 0; j < width; ++j) {
+            const uint cell = selected[j];
+            const uint base = cell * 2u * kv_width + kv_width + key_head * dim;
+            sum += scores[j] * kv[base + d];
+        }
+        const float gate = 1.0 / (1.0 + exp(-qg[query_base + dim + d]));
+        outv[head * dim + d] = sum / denominator * gate;
+    }
+}

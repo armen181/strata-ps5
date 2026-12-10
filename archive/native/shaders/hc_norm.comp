@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MIT
+// HC boundary 1: per-(token,stream) RMS normalization with a per-stream gamma.
+// One workgroup per (token,stream). The row is read twice (sum, then scale) so
+// no hidden-wide shared array is needed; width can be up to 32768.
+// binding0: residual [token][stream=rows][hidden=width]
+// binding1: gamma [streams * hidden], stream-major
+// binding2: normalized, same layout as binding0
+// binding3: reserved
+#version 450
+layout(local_size_x = 64) in;
+layout(set=0,binding=0,std430) readonly buffer Input { float x[]; };
+layout(set=0,binding=1,std430) readonly buffer Gamma { float gamma[]; };
+layout(set=0,binding=2,std430) writeonly buffer Output { float y[]; };
+layout(set=0,binding=3,std430) readonly buffer Reserved { uint unused[]; };
+layout(push_constant,std430) uniform Params {
+    uint width, rows, tokens, type, row_bytes, byte_offset, mode, experts;
+    uint out_rows, out_row_offset;
+    float epsilon;
+} p;
+// rows is the stream count and width is the hidden width.
+shared float reduce_values[64];
+
+void main() {
+    const uint token = gl_WorkGroupID.x;
+    const uint stream = gl_WorkGroupID.y;
+    const uint lane = gl_LocalInvocationID.x;
+    if (token >= p.tokens || stream >= p.rows) return;
+    const uint dim = p.width;
+    const uint base = (token * p.rows + stream) * dim;
+    float local_sum = 0.0;
+    for (uint d = lane; d < dim; d += 64u) {
+        const float v = x[base + d];
+        local_sum += v * v;
+    }
+    reduce_values[lane] = local_sum;
+    barrier();
+    for (uint step = 32u; step != 0u; step >>= 1) {
+        if (lane < step) reduce_values[lane] += reduce_values[lane + step];
+        barrier();
+    }
+    const float inv = 1.0 / sqrt(reduce_values[0] / float(dim) + p.epsilon);
+    for (uint d = lane; d < dim; d += 64u) y[base + d] = x[base + d] * inv * gamma[stream * dim + d];
+}

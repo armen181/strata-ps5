@@ -1,0 +1,15 @@
+{
+  "preserved_hashes": {
+    "/data/build/Strata-q38-serve-20261104/include/strata/core/dflash2.hpp": "28b26008f5d5da50e7961a467218a88b7241406c4c949cd2554fca8efd185b94",
+    "/data/build/Strata-q38-serve-20261104/src/core/dflash2.cpp": "f5737c798431973ccbc6b79e113de4e64b46bd75854cd0011ef7ac55e15bad7d",
+    "/data/build/q38-iq3s-tune2-20261106/adaptive-build/generate.cpp": "d53049f9a7b73f505a2609a8e9869fcbe283678659b12f3db95a5771aa371381",
+    "/data/build/q38-iq3s-tune2-20261106/adaptive-build/strata": "eefe0d6603c057249338333c322780f0b52ca076017ccb927d6c252042f26a48",
+    "/data/build/q38-iq3s-tune5-20261106/ecap-rank-build/strata": "4311c66ff0f5c7d03a472696299ec7d2896b070b363d875d1431c13f08f8c0d0",
+    "/data/build/Strata-q38-serve-20261104/build-hip-mmq-gfx1013/libstrata_kernels.a": "148600ed0825a7f0a542d46cbeac53debed6f8502b311bf1b5001ae91821c48b",
+    "/data/build/Strata-q38-serve-20261104/build-hip-mmq-gfx1013/libstrata_mmq.a": "fa6fcccb8f7caa4df8ac8549837183a765cacd73d9c856b70b64e405199e3176",
+    "/data/build/q38-iq3s-tune5-20261106/dense-build-v2/libstrata_prefill.a": "97cd4875eb15a181d610e5bcb456bd0a655d476566538ba417caf6adbe18a23f"
+  },
+  "binary_sha256": "db5a566765c0e031598d438499c9394b798395264b2561bb5c05054a14763683",
+  "backend": "HIP gfx1013 only",
+  "scope": "opt-in immutable solo draft pack loan across serial <=32K fresh prompt; deferred taps; no class layout changes; unchanged admission"
+}

@@ -1,0 +1,21 @@
+ms per verify window (sum over layers); 3.47 = 0.53 x T3 + 0.47 x T4; profile = run C (STRATA_VERIFY_PROFILE)
+stage     | profile |  old T3  old T4 old3.47 |  new T3  new T4 new3.47 |  saved
+GDN qkv   |    7.00 |    6.59    7.63    7.08 |    2.51    2.89    2.69 |   4.39
+GDN z     |    4.21 |    3.98    4.68    4.31 |    1.71    1.94    1.82 |   2.49
+GDN out   |    3.25 |    3.28    3.61    3.44 |    1.81    1.97    1.88 |   1.55
+QSA k/v   |    0.51 |    0.36    0.37    0.37 |    0.24    0.26    0.25 |   0.12
+QSA q     |    3.05 |    2.52    2.95    2.72 |    0.96    1.13    1.04 |   1.68
+QSA out   |    1.10 |    1.11    1.20    1.15 |    0.59    0.66    0.62 |   0.53
+head      |    4.31 |    3.98    4.39    4.17 |    1.53    1.60    1.56 |   2.61
+total     |   23.43 |                   23.23 |                    9.86 |  13.37
+(profile 'GDN qkv' and 'QSA q' include the q8_1 image and, for QSA q, the BF16 indexer query; 'QSA k/v' includes norm/rope)
+
+STRATA_B6_MMVQ_ROWS=2 (engine switch, bitwise the default), same weighting:
+GDN qkv   | default  7.08 | B6=2  6.41 | saved  0.66
+GDN z     | default  4.31 | B6=2  3.88 | saved  0.43
+GDN out   | default  3.44 | B6=2  2.96 | saved  0.47
+QSA k/v   | default  0.37 | B6=2  0.32 | saved  0.05
+QSA q     | default  2.72 | B6=2  2.50 | saved  0.22
+QSA out   | default  1.15 | B6=2  0.97 | saved  0.18
+head      | default  4.17 | B6=2  3.58 | saved  0.59
+total     | default 23.23 | B6=2 20.63 | saved  2.60

@@ -1,0 +1,16 @@
+{
+  "preserved_hashes": {
+    "/data/build/q38-iq3s-20261106/small-stage-build/libstrata_engine.a": "46e7b6d647f29c024658e9721acbc1eaced625961a06a6044d430b066f8fc59b",
+    "/data/build/q38-iq3s-tune2-20261106/lm-build-v3/libstrata_prefill.a": "692266312c20885b5abd4424080da66c5a38baf89dfe842d0299f0e222265d0f",
+    "/data/build/q38-iq3s-tune2-20261106/adaptive-build/strata": "eefe0d6603c057249338333c322780f0b52ca076017ccb927d6c252042f26a48",
+    "/data/build/Strata-q38-serve-20261104/build-hip-mmq-gfx1013/libstrata_kernels.a": "148600ed0825a7f0a542d46cbeac53debed6f8502b311bf1b5001ae91821c48b",
+    "/data/build/Strata-q38-serve-20261104/build-hip-mmq-gfx1013/libstrata_mmq.a": "fa6fcccb8f7caa4df8ac8549837183a765cacd73d9c856b70b64e405199e3176",
+    "/data/build/q38-iq3s-20261106/large-hot-build/expert_source.cpp": "1cbd66ab385f86c11dd7200f13ea93eba1fcec1459f6238fc550c8254399439f"
+  },
+  "binary_sha256": "eacb7af0337296f472196c0ad7c4e75f361afb1fc51d8e50f183863f5024b26f",
+  "scope": "opt-in overlap tail skipping; existing CPU completion zeros skipped rows; optional mapped-hit preservation",
+  "kernels_unchanged": true,
+  "generator_unchanged": true,
+  "prefill_unchanged": true,
+  "backend_built": "HIP gfx1013 host objects; selected GPU kernels reused"
+}

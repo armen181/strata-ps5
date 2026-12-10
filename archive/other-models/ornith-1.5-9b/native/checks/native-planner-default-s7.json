@@ -1,0 +1,42 @@
+{
+ "result": {
+  "label": "native-planner-default-s7",
+  "prompt_tokens": 8192,
+  "prompt_n": 8192,
+  "prefill_tps": 377.7,
+  "gen_tokens": 1000,
+  "decode_tps": 44.28,
+  "draft_n": null,
+  "draft_accepted": null,
+  "wall_s": 44.3,
+  "finish": "length",
+  "think_chars": 903,
+  "answer_chars": 1990,
+  "sha": "34452ae6",
+  "seed": 7,
+  "rp": 1.05,
+  "min_p": 0.05,
+  "samplers": "default"
+ },
+ "timings": {
+  "cache_n": 0,
+  "prompt_n": 8192,
+  "prompt_ms": 21688.749,
+  "prompt_per_token_ms": 2.6475523681640625,
+  "prompt_per_second": 377.70735416782225,
+  "predicted_n": 1000,
+  "predicted_ms": 22562.872,
+  "predicted_per_token_ms": 22.58545745745746,
+  "predicted_per_second": 44.27627830357767
+ },
+ "usage": {
+  "completion_tokens": 1000,
+  "prompt_tokens": 8192,
+  "total_tokens": 9192,
+  "prompt_tokens_details": {
+   "cached_tokens": 0
+  }
+ },
+ "reasoning": "The user has given me a task: write a complete, playable Snake game in a single HTML file. There's a bunch of reference records that are essentially noise/repetition (records all say \"the box label is unchanged and the archive remains in order\"). These appear to be a distraction. My actual task is clear and self-contained.\n\nLet me just write the Snake game. I don't need any tools for this \u2014 it's a code generation task. Let me produce clean, complete HTML/CSS/JS.\n\nI'll ignore the archive records as they're irrelevant to my task. The instructions say answer plainly and briefly, use only tools offered. No file tools available, but I don't need them \u2014 I just output the code.\n\nLet me write a solid Snake game with:\n- Canvas rendering\n- Arrow-key + WASD controls\n- Food spawning\n- Score display\n- Game over screen\n- Restart (R key or button)\n- No external libraries\n\nI'll make it clean and playable.\n",
+ "content": "Here's a complete, self-contained Snake game in a single HTML file:\n\n```html\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>Snake</title>\n<style>\n  * { box-sizing: border-box; }\n  body {\n    margin: 0;\n    min-height: 100vh;\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    justify-content: center;\n    background: #12141c;\n    color: #e6e9f0;\n    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;\n    gap: 16px;\n  }\n  h1 { margin: 0; font-weight: 600; letter-spacing: 2px; }\n  #hud {\n    display: flex;\n    gap: 24px;\n    font-size: 18px;\n    font-variant-numeric: tabular-nums;\n  }\n  #score { color: #7ee787; font-weight: 600; }\n  #best { color: #9aa4bf; }\n  #wrap { position: relative; }\n  canvas {\n    background: #0c0e15;\n    border: 2px solid #2a2f42;\n    border-radius: 8px;\n    display: block;\n    touch-action: none;\n  }\n  #overlay {\n    position: absolute;\n    inset: 0;\n    display: flex;\n    flex-direction: column;\n    align-items: center;\n    justify-content: center;\n    gap: 12px;\n    background: rgba(8, 10, 16, 0.85);\n    border-radius: 8px;\n    text-align: center;\n    padding: 20px;\n  }\n  #overlay.hidden { display: none; }\n  #overlay h2 { margin: 0; font-size: 32px; color: #ff6b6b; }\n  #overlay p { margin: 0; color: #9aa4bf; }\n  button {\n    margin-top: 8px;\n    padding: 10px 22px;\n    font-size: 16px;\n    font-weight: 600;\n    color: #12141c;\n    background: #7ee787;\n    border: none;\n    border-radius: 6px;\n    cursor: pointer;\n  }\n  button:hover { filter: brightness(1.08); }\n  #hint { font-size: 13px; color: #6b7490; }\n</style>\n</head>\n<body>\n  <h1>SNAKE</h1>\n  <div id=\"hud\">\n    <div>Score: <span id=\"score\">0</span></div>\n    <div>Best: <span id=\"best\">0</span></div>\n  </div>\n  <div id=\"wrap\">\n    <canvas id=\"game\" width=\"400\" height=\"400\"></canvas>\n    <div id=\"overlay\">\n      <h2 id=\"ov-title\">Snake</h2>\n     "
+}

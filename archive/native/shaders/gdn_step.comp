@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: MIT
+// Gated delta recurrence. Strata state layout is [key row][value head][value col].
+// Arithmetic follows src/kernels/cuda/native_gdn.cu; no subgroup assumptions.
+#version 450
+layout(local_size_x=64) in;
+layout(set=0,binding=0,std430) buffer State { float state[]; };
+layout(set=0,binding=1,std430) readonly buffer Input { float x[]; };
+layout(set=0,binding=2,std430) writeonly buffer Output { float y[]; };
+layout(set=0,binding=3,std430) readonly buffer Reserved { uint unused[]; };
+layout(push_constant,std430) uniform Params {
+    uint width, rows, tokens, type, row_bytes, byte_offset, mode, experts;
+    uint out_rows, out_row_offset;
+    float epsilon;
+} p;
+void main() {
+    uint i=gl_GlobalInvocationID.x;
+    if (i>=p.width*p.experts) return;
+    uint head=i/p.width,col=i%p.width,qhead=head%p.rows;
+    uint channels=(2*p.rows+p.experts)*p.width,stride=channels+2*p.experts;
+    for (uint t=0;t<p.tokens;++t) {
+        uint base=t*stride,kbase=base+p.rows*p.width+qhead*p.width;
+        float decay=exp(x[base+channels+head]),kv=0.0;
+        for (uint row=0;row<p.width;++row)
+            kv+=state[(row*p.experts+head)*p.width+col]*x[kbase+row];
+        float delta=(x[base+2*p.rows*p.width+i]-decay*kv)*x[base+channels+p.experts+head];
+        float value=0.0;
+        for (uint row=0;row<p.width;++row) {
+            uint at=(row*p.experts+head)*p.width+col;
+            float next=decay*state[at]+x[kbase+row]*delta;
+            state[at]=next;value+=next*x[base+qhead*p.width+row];
+        }
+        y[t*p.experts*p.width+i]=value*inversesqrt(float(p.width));
+    }
+}

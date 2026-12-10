@@ -1,0 +1,1886 @@
+diff --git a/cmake/hip_backend.cmake b/cmake/hip_backend.cmake
+index 966fa21..58a6d92 100644
+--- a/cmake/hip_backend.cmake
++++ b/cmake/hip_backend.cmake
+@@ -12,7 +12,7 @@ endif()
+ # same wave32 / 64 KiB LDS / sudot4 family as gfx1100, on a unified-memory APU; experimental.
+ set(_strata_hip_validated gfx1100 gfx1201)
+ set(_strata_hip_community gfx1101 gfx1200)
+-set(_strata_hip_unvalidated gfx1010 gfx1011 gfx1012 gfx1102 gfx1103 gfx1030 gfx1031 gfx1032 gfx1034 gfx1150 gfx1151 gfx1152)   # gfx1103: Radeon 780M iGPU, opt-in, WMMA kernels like gfx1100; gfx1152: Krackan, Radeon 860M / 840M (#1625), builds with the portable kernels, no card report yet
++set(_strata_hip_unvalidated gfx1010 gfx1011 gfx1012 gfx1013 gfx1102 gfx1103 gfx1030 gfx1031 gfx1032 gfx1034 gfx1150 gfx1151 gfx1152)   # gfx1103: Radeon 780M iGPU, opt-in, WMMA kernels like gfx1100; gfx1152: Krackan, Radeon 860M / 840M (#1625), builds with the portable kernels, no card report yet
+ # CMake hands HIP a ';' list, but a -DCMAKE_HIP_ARCHITECTURES typed by hand (or ROCm's own Windows tooling) may use
+ # spaces, which foreach(IN LISTS) would otherwise treat as one element.
+ string(REPLACE " " ";" _strata_hip_norm "${CMAKE_HIP_ARCHITECTURES}")
+diff --git a/include/strata/hip_compat/intrinsics.hpp b/include/strata/hip_compat/intrinsics.hpp
+index 49558dc..7c93386 100644
+--- a/include/strata/hip_compat/intrinsics.hpp
++++ b/include/strata/hip_compat/intrinsics.hpp
+@@ -27,12 +27,13 @@ __device__ __forceinline__ int dp4a(int a, int b, int c) {
+     // RDNA2 has no sudot4 (that is gfx11+), but it has the plain signed v_dot4_i32_i8 (dot1-insts): the same
+     // signed x signed byte products accumulated modulo 2^32, no clamp.
+     return __builtin_amdgcn_sdot4(a, b, c, false);
+-#elif (defined(__gfx1012__) || (defined(__gfx1010__) && !defined(STRATA_AMD_COMMUNITY_DOT_OFF))) && \
+-    !defined(STRATA_GFX1012_PORTABLE_DOT)
++#elif (defined(__gfx1012__) || defined(__gfx1013__) || \
++    (defined(__gfx1010__) && !defined(STRATA_AMD_COMMUNITY_DOT_OFF))) && !defined(STRATA_GFX1012_PORTABLE_DOT)
+     // RDNA1 has no native signed dot4 (gfx1010 has no dot instructions at all). SDWA selects and sign-extends byte
+-    // operands directly, avoiding separate shift/mask/sign-extension work.  gfx1010 takes this since #4855 (Keoian; no card here
+-    // runs it): the community switch, cmake -DSTRATA_AMD_COMMUNITY_TUNING=OFF, defines STRATA_AMD_COMMUNITY_DOT_OFF and
+-    // gfx1010 gets the portable loop again (strata/core/amd_community.hpp).
++    // operands directly, avoiding separate shift/mask/sign-extension work.  gfx1013 (PS5 / BC-250) takes this path like
++    // gfx1012.  gfx1010 takes it since #4855 (Keoian; no card here runs it): the community switch, cmake
++    // -DSTRATA_AMD_COMMUNITY_TUNING=OFF, defines STRATA_AMD_COMMUNITY_DOT_OFF and gfx1010 gets the portable loop again
++    // (strata/core/amd_community.hpp).
+     // Adapted from pinned llama.cpp ggml-cuda/common.cuh (MIT; see
+     // third_party/ggml/LICENSE), same modulo-2^32 accumulation contract.
+     int lo, hi;
+diff --git a/src/kernels/cuda/iq_kernels.cu b/src/kernels/cuda/iq_kernels.cu
+index ee55718..5b2775d 100644
+--- a/src/kernels/cuda/iq_kernels.cu
++++ b/src/kernels/cuda/iq_kernels.cu
+@@ -847,11 +847,13 @@ STRATA_TQP_FMT(149)
+ #else
+ #define STRATA_GU_FMTS(X) X(16) X(17) X(18) X(21) X(22) X(23) X(29) X(42) X(12) X(13) X(6) X(2) X(3) X(8) X(40) X(144) X(145) X(147) X(148) X(149)
+ #endif
+-// Q5_K / Q6_K downs: Qwen3.6-35B-A3B (FF 512, whole 256-blocks per row); Flash-Next's FF 640 never selects them
++// Q4_K / Q5_K / Q6_K downs: Qwen3.6-35B-A3B (FF 512, whole 256-blocks per row); Flash-Next's FF 640 never selects them.
++// IQ3_XXS / IQ2_S downs: the UD-IQ2_M / UD-IQ2_XXS packs' down experts (their gate/up are IQ2_XXS/IQ2_S); without
++// these two instances the engine refuses those files at load.
+ #ifdef STRATA_Q6K_EXPERTS
+-#define STRATA_D_FMTS(X) X(20) X(23) X(42) X(7) X(6) X(2) X(3) X(8) X(13) X(14) X(40) X(144) X(146) X(147) X(148) X(149)
++#define STRATA_D_FMTS(X) X(12) X(18) X(20) X(22) X(23) X(42) X(7) X(6) X(2) X(3) X(8) X(13) X(14) X(40) X(144) X(146) X(147) X(148) X(149)
+ #else
+-#define STRATA_D_FMTS(X) X(20) X(23) X(42) X(7) X(6) X(2) X(3) X(8) X(13) X(40) X(144) X(146) X(147) X(148) X(149)
++#define STRATA_D_FMTS(X) X(12) X(18) X(20) X(22) X(23) X(42) X(7) X(6) X(2) X(3) X(8) X(13) X(40) X(144) X(146) X(147) X(148) X(149)
+ #endif
+ #define STRATA_MMVQ_FMTS(X) X(16) X(17) X(18) X(20) X(21) X(22) X(23) X(29) X(42) X(12) X(13) X(7) X(6) X(2) X(3) X(8) X(40) X(144) X(145) X(146) X(147) X(148) X(149)
+ template<> struct Fmt<40> { static constexpr int qk = 64, ipb = 2, step = 4;     // NVFP4: 2 calls of 32 values
+diff --git a/src/kernels/cuda/native_router.cu b/src/kernels/cuda/native_router.cu
+index 6611bce..d485343 100644
+--- a/src/kernels/cuda/native_router.cu
++++ b/src/kernels/cuda/native_router.cu
+@@ -233,7 +233,9 @@ void native_router_top10_multi(const float* logits, int32_t* ids, float* weights
+     const auto error = cudaGetLastError();
+     if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
+ }
+-bool native_router_topk_supported(int n_expert, int k) { return (n_expert == 512 && k == 10) || (n_expert == 256 && k == 8); }
++bool native_router_topk_supported(int n_expert, int k) {
++    return (n_expert == 512 && k == 10) || (n_expert == 256 && (k == 8 || k == 6 || k == 4 || k == 2));
++}
+ void native_router_topk(const float* logits, int32_t* ids, float* weights, int n_expert, int k, int n_tok, void* stream) {
+     if (n_expert == 512 && k == 10) {   // Flash-Next: the pinned kernels above, unchanged
+         if (n_tok == 1) native_router_top10(logits, ids, weights, stream);
+@@ -244,8 +246,13 @@ void native_router_topk(const float* logits, int32_t* ids, float* weights, int n
+         !valid(logits, (size_t) n_tok * n_expert * 4) || !valid(ids, (size_t) n_tok * k * 4) ||
+         !valid(weights, (size_t) n_tok * k * 4))
+         throw std::invalid_argument("native_router_topk: a stream, a supported (experts, k) and aligned buffers");
+-    route_topk<256, 8><<<(unsigned) ((n_tok + 7) / 8), dim3(32, 8), 0, static_cast<cudaStream_t>(stream)>>>(
+-        logits, ids, weights, n_tok);
++    const unsigned grid = (unsigned) ((n_tok + 7) / 8);
++    switch (k) {
++        case 2: route_topk<256, 2><<<grid, dim3(32, 8), 0, static_cast<cudaStream_t>(stream)>>>(logits, ids, weights, n_tok); break;
++        case 4: route_topk<256, 4><<<grid, dim3(32, 8), 0, static_cast<cudaStream_t>(stream)>>>(logits, ids, weights, n_tok); break;
++        case 6: route_topk<256, 6><<<grid, dim3(32, 8), 0, static_cast<cudaStream_t>(stream)>>>(logits, ids, weights, n_tok); break;
++        default: route_topk<256, 8><<<grid, dim3(32, 8), 0, static_cast<cudaStream_t>(stream)>>>(logits, ids, weights, n_tok); break;
++    }
+     const auto error = cudaGetLastError();
+     if (error != cudaSuccess) throw std::runtime_error(cudaGetErrorString(error));
+ }
+diff --git a/src/qwen35/q36_attn.cuh b/src/qwen35/q36_attn.cuh
+new file mode 100644
+index 0000000..43953c9
+--- /dev/null
++++ b/src/qwen35/q36_attn.cuh
+@@ -0,0 +1,890 @@
++// src/qwen35/q36_attn.cuh - the q36 engine's grouped-query decode attention (#3641's kernel, with the int8 and k8v4
++// cells added): F32/F16/int8 K/V with FP32 accumulation. A block shares each coalesced K/V tile between the query
++// heads of one KV head (up to eight heads).
++#pragma once
++#include <cuda_runtime.h>
++#include <cuda_fp16.h>
++#include <cmath>
++#include <cstddef>
++#include <cstdint>
++#include <cstdio>
++#include <type_traits>
++#include <cstdlib>
++#include <cctype>
++#include <string>
++#include <algorithm>
++
++namespace q36attn {
++
++__device__ __forceinline__ float warp_sum(float x) {
++#pragma unroll
++    for (int d = 16; d; d >>= 1) x += __shfl_xor_sync(0xffffffffu, x, d, 32);
++    return x;
++}
++__device__ __forceinline__ float warp_max(float x) {
++#pragma unroll
++    for (int d = 16; d; d >>= 1) x = fmaxf(x, __shfl_xor_sync(0xffffffffu, x, d, 32));
++    return x;
++}
++
++// The int8 cache (--kv int8): a cell is 256 int8 values then 8 fp32 scales, q8_0's grid (per 32 values
++// d = amax / 127), cells 288 bytes apart (kv_cell_bytes / kv8_store in q36_engine.cu). KV = q8_cell reads it.
++struct __align__(16) q8_cell {
++    int8_t q[256];
++    float d[8];
++};
++static_assert(sizeof(q8_cell) == 288, "q8_cell is kv_cell_bytes(256, true)");
++
++// The k8v4 cache's V (--kv k8v4, the main path's hybrid K8V4): a cell is the head's 256 values after the
++// orthonormal Walsh-Hadamard rotation (kv_q4.hpp; spreads outlier channels over every dimension), as q4_0:
++// per 32 values d = (the value of largest |x|) / -8, q = clamp(trunc(x / d + 8.5), 0, 15), x ~ (q - 8) d.
++// 8 blocks of 16 code bytes (value j of block b in the low nibble of qs[16 b + j], j + 16 in the high one),
++// then the 8 fp16 scales: 144 bytes, 16-byte aligned (ggml's 18-byte blocks are not).
++struct __align__(16) q4_cell {
++    uint8_t qs[128];
++    __half d[8];
++};
++static_assert(sizeof(q4_cell) == 144, "q4_cell is 144 bytes");
++
++// --kv k8v4's V (the main path's hybrid K8V4, kv_q4.hpp): value i of a cell (thread i of a whole 256-thread block)
++// rotated by the orthonormal Walsh-Hadamard transform (the low 5 index bits across a warp's lanes, the high 3 through
++// `sh`), then q4_0 per 32 values as kv_q4.cu's q4_group, into the q4_cell at r.
++__device__ __forceinline__ void kv4_store(uint8_t* r, int i, float x, float* sh) {
++    const int lane = i & 31, w = i >> 5;
++#pragma unroll
++    for (int h = 1; h < 32; h *= 2) {
++        const float o = __shfl_xor_sync(0xffffffffu, x, h);
++        x = (lane & h) == 0 ? x + o : o - x;
++    }
++    sh[i] = x;
++    __syncthreads();
++    float y = 0.f;
++#pragma unroll
++    for (int u = 0; u < 8; ++u) y += (__popc(u & w) & 1) ? -sh[32 * u + lane] : sh[32 * u + lane];
++    x = y * (1.f / 16.f);
++    float amax = fabsf(x), mval = x;
++#pragma unroll
++    for (int o = 16; o > 0; o >>= 1) {
++        const float a = __shfl_xor_sync(0xffffffffu, amax, o);
++        const float v = __shfl_xor_sync(0xffffffffu, mval, o);
++        if (a > amax || (a == amax && v > mval)) { amax = a; mval = v; }
++    }
++    const float d = mval / -8.0f;
++    const float id = d != 0.0f ? 1.0f / d : 0.0f;
++    const int qi = __float2int_rz(x * id + 8.5f);
++    const unsigned qc = (unsigned) (qi < 0 ? 0 : (qi > 15 ? 15 : qi));
++    const unsigned qhi = __shfl_down_sync(0xffffffffu, qc, 16);
++    q4_cell* c = reinterpret_cast<q4_cell*>(r);
++    if (lane < 16) c->qs[16 * w + lane] = (uint8_t) (qc | (qhi << 4));
++    if (lane == 0) c->d[w] = __float2half(d);
++}
++
++// Value `dim` of a V cell (still rotated for q4_cell); `blk` = dim / 32.
++__device__ __forceinline__ float v_value(const q8_cell& c, int dim, int blk) { return (float) c.q[dim] * c.d[blk]; }
++__device__ __forceinline__ float v_value(const q4_cell& c, int dim, int blk) {
++    const int j = dim & 31;
++    const uint8_t b = c.qs[16 * blk + (j & 15)];
++    return (float) ((j < 16 ? b & 15 : b >> 4) - 8) * __half2float(c.d[blk]);
++}
++
++// Cells [cell, cell + count) of a K or V cache (cell = KV head * context + position) into tile rows of
++// 256 floats. 256 threads.
++template<class KV>
++__device__ __forceinline__ void load_tile(float* tile, const KV* kv, size_t cell, int count, int tid) {
++    for (int k = 0; k < count; ++k) tile[k * 256 + tid] = (float) kv[(cell + k) * 256 + tid];
++}
++// int8: a warp per cell; a lane takes values 4 lane .. +3 and 128 + 4 lane .. +3, so each 4-byte load is a
++// coalesced 128-byte read and each float4 store a conflict-free one.
++__device__ __forceinline__ void load_tile(float* tile, const q8_cell* kv, size_t cell, int count, int tid) {
++    const int lane = tid & 31;
++    for (int k = tid >> 5; k < count; k += 8) {
++        const q8_cell& c = kv[cell + k];
++#pragma unroll
++        for (int half = 0; half < 2; ++half) {
++            const int i = half * 128 + 4 * lane;
++            const char4 w = *reinterpret_cast<const char4*>(c.q + i);
++            const float d = c.d[i >> 5];
++            *reinterpret_cast<float4*>(tile + k * 256 + i) = make_float4(w.x * d, w.y * d, w.z * d, w.w * d);
++        }
++    }
++}
++
++// Same partial-output layout as k_attn_part, so the existing stable merge applies.
++// Grid (ceil(context/256), query_tokens * KV_heads), 256 threads. Rows is RowSel:
++// its optional cell/slot/cache tables also cover batched sessions and MTP rows.
++template<int Tile = 8, class KV, class Rows>
++__global__ void part(const float* q, const KV* kc, const KV* vc, const int32_t* pos0,
++                     int t0, int H, int HKV, int ctx, float scale, int chunks,
++                     float* pacc, float* pm, float* pl, Rows rs) {
++    constexpr int D = 256, C = 256;
++    __shared__ __align__(16) float tile[Tile * D];
++    __shared__ float scores[8 * C];
++    const int tid = threadIdx.x, lane = tid & 31, warp = tid >> 5;
++    const int t = t0 + blockIdx.y / HKV, kvh = blockIdx.y % HKV, group = H / HKV;
++    const int head = kvh * group + warp;
++    const int npos = (rs.cell ? rs.cell[t] : *pos0 + t) + 1;
++    const int p0 = blockIdx.x * C;
++    if (p0 >= npos) return;
++    if (rs.kc) {
++        kc = reinterpret_cast<const KV*>(rs.kc[rs.slot[t]]);
++        vc = reinterpret_cast<const KV*>(rs.vc[rs.slot[t]]);
++    }
++    const int n = min(C, npos - p0);
++    const size_t cell = (size_t) kvh * ctx + p0;
++    float qr[8], acc[8] = {};
++    if (warp < group) {
++#pragma unroll
++        for (int i = 0; i < 8; ++i) qr[i] = q[((size_t) t * H + head) * D + lane + 32 * i];
++    }
++    // K is cell-major. All lanes load consecutive dimensions, and all query heads
++    // consume the shared tile before the next load overwrites it.
++    for (int b = 0; b < n; b += Tile) {
++        const int count = min(Tile, n - b);
++        load_tile(tile, kc, cell + b, count, tid);
++        __syncthreads();
++        if (warp < group) {
++            for (int k = 0; k < count; ++k) {
++                float dot = 0.f;
++#pragma unroll
++                for (int i = 0; i < 8; ++i) dot = fmaf(qr[i], tile[k * D + lane + 32 * i], dot);
++                dot = warp_sum(dot);
++                if (lane == 0) scores[warp * C + b + k] = dot * scale;
++            }
++        }
++        __syncthreads();
++    }
++    float maximum = -INFINITY, denominator = 0.f;
++    if (warp < group) {
++        for (int k = lane; k < n; k += 32) maximum = fmaxf(maximum, scores[warp * C + k]);
++        maximum = warp_max(maximum);
++        for (int k = lane; k < n; k += 32) {
++            const float e = expf(scores[warp * C + k] - maximum);
++            scores[warp * C + k] = e;
++            denominator += e;
++        }
++        denominator = warp_sum(denominator);
++    }
++    __syncthreads();
++    // Reuse the same shared allocation for V. Each KV element is fetched once per
++    // tile, rather than once per query head.
++    for (int b = 0; b < n; b += Tile) {
++        const int count = min(Tile, n - b);
++        load_tile(tile, vc, cell + b, count, tid);
++        __syncthreads();
++        if (warp < group) {
++            for (int k = 0; k < count; ++k) {
++                const float weight = scores[warp * C + b + k];
++#pragma unroll
++                for (int i = 0; i < 8; ++i) acc[i] = fmaf(weight, tile[k * D + lane + 32 * i], acc[i]);
++            }
++        }
++        __syncthreads();
++    }
++    if (warp < group) {
++        const size_t out = ((size_t) (t - t0) * H + head) * chunks + blockIdx.x;
++#pragma unroll
++        for (int i = 0; i < 8; ++i) pacc[out * D + lane + 32 * i] = acc[i];
++        if (lane == 0) { pm[out] = maximum; pl[out] = denominator; }
++    }
++}
++
++// The int8 cache's own kernel (same grid, block and partial layout as part). part<q8_cell> spends
++// its time on the shared tile, which every query head reads in FP32 (8 x the cache's bytes in
++// shared-memory traffic). Here no tile is used:
++//  - scores: a warp per cell (cells warp, warp + 8, ...); lane owns dims 8 lane .. +7 (one 8-byte
++//    load, one scale) and keeps every query head's q for them in registers, so a cell's int8
++//    values are read once for all heads; the heads' partial dots are reduced by a transposing
++//    butterfly (each step halves the heads a lane carries: 4 + 2 + 1 + 1 + 1 shuffles);
++//  - values: a warp per 32 dims (one q8_0 block, one scale per cell), a lane per dim, every
++//    head's weight of a cell one broadcast read: the lane's 8 heads accumulate in registers.
++// Requires H / HKV <= 8. VC: q8_cell (--kv int8), or q4_cell (--kv k8v4: the partials are then rotated, see
++// unrotate_gate).
++template<class VC, class Rows>
++__global__ void __launch_bounds__(256) part_q8(const float* q, const q8_cell* kc, const VC* vc,
++                                               const int32_t* pos0, int t0, int H, int HKV, int ctx,
++                                               float scale, int chunks, float* pacc, float* pm, float* pl,
++                                               Rows rs) {
++    constexpr int D = 256, C = 256, G = 8;
++    __shared__ __align__(16) float scores[C * G];   // [cell][head]
++    __shared__ float stat[2 * G];                   // per head: max, sum
++    const int tid = threadIdx.x, lane = tid & 31, warp = tid >> 5;
++    const int t = t0 + blockIdx.y / HKV, kvh = blockIdx.y % HKV, group = H / HKV;
++    const int npos = (rs.cell ? rs.cell[t] : *pos0 + t) + 1;
++    const int p0 = blockIdx.x * C;
++    if (p0 >= npos) return;
++    if (rs.kc) {
++        kc = reinterpret_cast<const q8_cell*>(rs.kc[rs.slot[t]]);
++        vc = reinterpret_cast<const VC*>(rs.vc[rs.slot[t]]);
++    }
++    const int n = min(C, npos - p0);
++    const size_t cell = (size_t) kvh * ctx + p0;
++    // the head this lane's reduced sum belongs to: bits 4, 3, 2 of the lane
++    const int mine = ((lane >> 4) & 1) * 4 + ((lane >> 3) & 1) * 2 + ((lane >> 2) & 1);
++    {
++        float qr[G][8];
++#pragma unroll
++        for (int h = 0; h < G; ++h) {
++            const float* qh = q + ((size_t) t * H + kvh * group + h) * D + 8 * lane;
++            const float4 a = h < group ? *reinterpret_cast<const float4*>(qh) : make_float4(0.f, 0.f, 0.f, 0.f);
++            const float4 b = h < group ? *reinterpret_cast<const float4*>(qh + 4) : make_float4(0.f, 0.f, 0.f, 0.f);
++            qr[h][0] = a.x; qr[h][1] = a.y; qr[h][2] = a.z; qr[h][3] = a.w;
++            qr[h][4] = b.x; qr[h][5] = b.y; qr[h][6] = b.z; qr[h][7] = b.w;
++        }
++#pragma unroll 2
++        for (int k = warp; k < n; k += 8) {
++            const q8_cell& c = kc[cell + k];
++            const int2 w = *reinterpret_cast<const int2*>(c.q + 8 * lane);
++            const float d = c.d[lane >> 2];
++            const char4 lo = *reinterpret_cast<const char4*>(&w.x), hi = *reinterpret_cast<const char4*>(&w.y);
++            const float x[8] = {lo.x * d, lo.y * d, lo.z * d, lo.w * d, hi.x * d, hi.y * d, hi.z * d, hi.w * d};
++            float v[G];
++#pragma unroll
++            for (int h = 0; h < G; ++h) {
++                v[h] = 0.f;
++#pragma unroll
++                for (int j = 0; j < 8; ++j) v[h] = fmaf(qr[h][j], x[j], v[h]);
++            }
++            // xor 16: keep heads 4..7 (upper half of the warp) or 0..3, add the partner's
++#pragma unroll
++            for (int i = 0; i < 4; ++i) {
++                const bool up = lane & 16;
++                const float send = up ? v[i] : v[i + 4], keep = up ? v[i + 4] : v[i];
++                v[i] = keep + __shfl_xor_sync(0xffffffffu, send, 16, 32);
++            }
++#pragma unroll
++            for (int i = 0; i < 2; ++i) {   // xor 8: heads 2 of the 4 left
++                const bool up = lane & 8;
++                const float send = up ? v[i] : v[i + 2], keep = up ? v[i + 2] : v[i];
++                v[i] = keep + __shfl_xor_sync(0xffffffffu, send, 8, 32);
++            }
++            {   // xor 4: one head left
++                const bool up = lane & 4;
++                const float send = up ? v[0] : v[1], keep = up ? v[1] : v[0];
++                v[0] = keep + __shfl_xor_sync(0xffffffffu, send, 4, 32);
++            }
++            v[0] += __shfl_xor_sync(0xffffffffu, v[0], 2, 32);
++            v[0] += __shfl_xor_sync(0xffffffffu, v[0], 1, 32);
++            if ((lane & 3) == 0) scores[k * G + mine] = v[0] * scale;
++        }
++    }
++    __syncthreads();
++    // softmax per head (warp h), as in part
++    if (warp < group) {
++        float maximum = -INFINITY, denominator = 0.f;
++        for (int k = lane; k < n; k += 32) maximum = fmaxf(maximum, scores[k * G + warp]);
++        maximum = warp_max(maximum);
++        for (int k = lane; k < n; k += 32) {
++            const float e = expf(scores[k * G + warp] - maximum);
++            scores[k * G + warp] = e;
++            denominator += e;
++        }
++        denominator = warp_sum(denominator);
++        if (lane == 0) { stat[warp] = maximum; stat[G + warp] = denominator; }
++    }
++    __syncthreads();
++    // values: warp w takes dims 32 w .. 32 w + 31, i.e. q8_0 block w of every cell
++    const int dim = 32 * warp + lane;
++    float acc[G] = {};
++#pragma unroll 4
++    for (int k = 0; k < n; ++k) {
++        const float x = v_value(vc[cell + k], dim, warp);
++        const float4 a = *reinterpret_cast<const float4*>(scores + k * G);
++        const float4 b = *reinterpret_cast<const float4*>(scores + k * G + 4);
++        acc[0] = fmaf(a.x, x, acc[0]); acc[1] = fmaf(a.y, x, acc[1]);
++        acc[2] = fmaf(a.z, x, acc[2]); acc[3] = fmaf(a.w, x, acc[3]);
++        acc[4] = fmaf(b.x, x, acc[4]); acc[5] = fmaf(b.y, x, acc[5]);
++        acc[6] = fmaf(b.z, x, acc[6]); acc[7] = fmaf(b.w, x, acc[7]);
++    }
++#pragma unroll
++    for (int h = 0; h < G; ++h) {
++        if (h >= group) break;
++        const size_t out = ((size_t) (t - t0) * H + kvh * group + h) * chunks + blockIdx.x;
++        pacc[out * D + dim] = acc[h];
++        if (tid == 0) { pm[out] = stat[h]; pl[out] = stat[G + h]; }
++    }
++}
++
++// ---- part_q8x: part_q8 with the cache streamed through shared memory (ATTN-1) and up to R window rows per block (ATTN-2).
++// Every output bit is part_q8's: each (row, head, cell) score is the same eight-term fma chain per lane and the same xor
++// tree (16, 8, 4, 2, 1) over the lanes, the softmax is the same warp-per-head code, and every (row, head, dim) accumulates its
++// cells in increasing order.  What changes is the memory side: part_q8 had one 1-byte load per lane and cell in its value loop
++// (a block took ~38 us for 256 cells whatever the context, 124 GB/s at 4K and ~545 GB/s at 200K); here the chunk's K tiles and
++// V tiles (TC cells, one contiguous byte range each) travel by cp.async through an S-slot ring, the V tiles already in
++// flight during the K scores and the softmax, and a K cell is dequantized once for all the rows and heads that use it.
++// A block serves rows tb .. tb + R - 1 of one session (consecutive cells: a verify window), so each K/V byte leaves DRAM once
++// for the whole window; row r sees the cells < npos_r.  Not for the batch rows mode (rows of different sessions): R = 1 there.
++// Dynamic shared memory: S * TC * 288 (the ring) + R * 256 * 8 * 4 (the scores [row][cell][head]).
++// cp.async is sm_80+: below that (and on HIP) the copies are plain loads/stores and the launcher does not pick part_q8x at all
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800 && !defined(__HIPCC__)
++#define Q36A_CP_ASYNC 1
++#endif
++__device__ __forceinline__ void cp16(void* dst, const void* src) {
++#ifdef Q36A_CP_ASYNC
++    asm volatile("cp.async.cg.shared.global [%0], [%1], 16;\n" ::"r"((unsigned) __cvta_generic_to_shared(dst)), "l"(src));
++#else
++    *reinterpret_cast<int4*>(dst) = *reinterpret_cast<const int4*>(src);
++#endif
++}
++__device__ __forceinline__ void cp_commit() {
++#ifdef Q36A_CP_ASYNC
++    asm volatile("cp.async.commit_group;\n" ::);
++#endif
++}
++template<int N> __device__ __forceinline__ void cp_wait() {
++#ifdef Q36A_CP_ASYNC
++    asm volatile("cp.async.wait_group %0;\n" ::"n"(N));
++#endif
++}
++
++template<int R, int TC, int S, class VC, class Rows>
++__global__ void __launch_bounds__(256, R == 1 ? 2 : 1) part_q8x(const float* q, const q8_cell* kc, const VC* vc,
++                                                               const int32_t* pos0, int rb, int t0, int H, int HKV, int ctx,
++                                                               float scale, int chunks, float* pacc, float* pm, float* pl,
++                                                               Rows rs) {
++    constexpr int D = 256, C = 256, G = 8, KB = sizeof(q8_cell), VB = sizeof(VC);
++    static_assert(C % TC == 0 && TC == 32 && S >= 3, "tile ring");
++    extern __shared__ __align__(16) unsigned char sm[];
++    float* scores = reinterpret_cast<float*>(sm + (size_t) S * TC * KB);   // [R][C][G]
++    __shared__ float stat[R][2 * G];                                       // per row and head: max, sum
++    const int tid = threadIdx.x, lane = tid & 31, warp = tid >> 5;
++    const int kvh = blockIdx.y % HKV;             // (H / HKV == G query heads per KV head: the launcher's condition)
++    const int tb = rb + (blockIdx.y / HKV) * R;   // the block's first row; all R rows exist (the launcher splits the window)
++    const int p0 = blockIdx.x * C;
++    int n[R], nmax = 0;
++#pragma unroll
++    for (int r = 0; r < R; ++r) {
++        n[r] = min(C, (rs.cell ? rs.cell[tb + r] : *pos0 + tb + r) + 1 - p0);
++        nmax = max(nmax, n[r]);
++    }
++    if (nmax <= 0) return;
++    if (rs.kc) {   // batch rows (R == 1): the row's session
++        kc = reinterpret_cast<const q8_cell*>(rs.kc[rs.slot[tb]]);
++        vc = reinterpret_cast<const VC*>(rs.vc[rs.slot[tb]]);
++    }
++    const size_t cell = (size_t) kvh * ctx + p0;
++    const unsigned char* kbase = reinterpret_cast<const unsigned char*>(kc + cell);
++    const unsigned char* vbase = reinterpret_cast<const unsigned char*>(vc + cell);
++    const int NT = (nmax + TC - 1) / TC;   // K tiles, then as many V tiles
++    // tile i (K: i < NT, then V) into ring slot i % S: cells are contiguous, so a tile is one byte range
++    auto issue = [&](int i) {
++        if (i < 2 * NT) {
++            const bool isv = i >= NT;
++            const int b = (isv ? i - NT : i) * TC, cb = isv ? VB : KB;
++            const unsigned char* src = (isv ? vbase : kbase) + (size_t) b * cb;
++            unsigned char* dst = sm + (size_t) (i % S) * TC * KB;
++            const int nch = min(TC, nmax - b) * cb / 16;
++            for (int j = tid; j < nch; j += 256) cp16(dst + 16 * j, src + 16 * j);
++        }
++        cp_commit();
++    };
++    for (int i = 0; i < S - 1; ++i) issue(i);
++    float acc[R][G];
++#pragma unroll
++    for (int r = 0; r < R; ++r)
++#pragma unroll
++        for (int h = 0; h < G; ++h) acc[r][h] = 0.f;
++    const int dim = 32 * warp + lane;
++    // The four cells of a warp's tile are dealt to the lanes so that the xor tree's first two (transposing) steps need no
++    // selects: slot j of a lane holds cell (c0 ^ j) of the four, c0 = lane bits 4, 3.  Slots 0, 1 are kept and 2, 3 sent at
++    // xor 16 (the partner's slots 0, 1 are the cells we sent), then slot 1 is sent at xor 8.
++    const int c0 = (lane >> 3) & 3;
++    for (int i = 0; i < 2 * NT; ++i) {
++        cp_wait<S - 2>();
++        __syncthreads();   // tile i has landed (every thread's copies); the slot of tile i - 1 is free
++        issue(i + S - 1);
++        const unsigned char* slot = sm + (size_t) (i % S) * TC * KB;
++        if (i < NT) {
++            // scores: this warp takes cells 4 warp .. 4 warp + 3 of the tile, dequantized once for every row and head
++            // (cells past the tile's end hold stale shared memory: their scores are never stored)
++            const int kb = i * TC, k0 = 4 * warp;
++            float x[4][8];
++#pragma unroll
++            for (int j = 0; j < 4; ++j) {
++                const q8_cell& c = *reinterpret_cast<const q8_cell*>(slot + (size_t) (k0 + (c0 ^ j)) * KB);
++                const int2 w = *reinterpret_cast<const int2*>(c.q + 8 * lane);
++                const float d = c.d[lane >> 2];
++                const char4 lo = *reinterpret_cast<const char4*>(&w.x), hi = *reinterpret_cast<const char4*>(&w.y);
++                x[j][0] = lo.x * d; x[j][1] = lo.y * d; x[j][2] = lo.z * d; x[j][3] = lo.w * d;
++                x[j][4] = hi.x * d; x[j][5] = hi.y * d; x[j][6] = hi.z * d; x[j][7] = hi.w * d;
++            }
++#pragma unroll
++            for (int r = 0; r < R; ++r) {
++#pragma unroll
++                for (int h = 0; h < G; ++h) {
++                    const float* qh = q + ((size_t) (tb + r) * H + kvh * G + h) * D + 8 * lane;
++                    const float4 a = *reinterpret_cast<const float4*>(qh), b = *reinterpret_cast<const float4*>(qh + 4);
++                    const float qr[8] = {a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w};
++                    float v[4];
++#pragma unroll
++                    for (int j = 0; j < 4; ++j) {
++                        v[j] = 0.f;
++#pragma unroll
++                        for (int m = 0; m < 8; ++m) v[j] = fmaf(qr[m], x[j][m], v[j]);
++                    }
++                    // the xor tree 16, 8, 4, 2, 1 of part_q8, the four cells transposed over its first two steps
++                    const float e0 = v[0] + __shfl_xor_sync(0xffffffffu, v[2], 16, 32);
++                    const float e1 = v[1] + __shfl_xor_sync(0xffffffffu, v[3], 16, 32);
++                    float f = e0 + __shfl_xor_sync(0xffffffffu, e1, 8, 32);
++                    f += __shfl_xor_sync(0xffffffffu, f, 4, 32);
++                    f += __shfl_xor_sync(0xffffffffu, f, 2, 32);
++                    f += __shfl_xor_sync(0xffffffffu, f, 1, 32);
++                    if ((lane & 7) == 0 && kb + k0 + c0 < n[r]) scores[((size_t) r * C + kb + k0 + c0) * G + h] = f * scale;
++                }
++            }
++        } else {
++            if (i == NT) {   // the scores are complete: softmax per row and head (warp h), as in part_q8
++#pragma unroll
++                for (int r = 0; r < R; ++r) {
++                    if (n[r] > 0) {
++                        float* sc = scores + (size_t) r * C * G;
++                        float maximum = -INFINITY, denominator = 0.f;
++                        for (int k = lane; k < n[r]; k += 32) maximum = fmaxf(maximum, sc[k * G + warp]);
++                        maximum = warp_max(maximum);
++                        for (int k = lane; k < n[r]; k += 32) {
++                            const float e = expf(sc[k * G + warp] - maximum);
++                            sc[k * G + warp] = e;
++                            denominator += e;
++                        }
++                        denominator = warp_sum(denominator);
++                        if (lane == 0) { stat[r][warp] = maximum; stat[r][G + warp] = denominator; }
++                    }
++                }
++                __syncthreads();
++            }
++            // values: warp w takes dims 32 w .. 32 w + 31 (q8_0 block w of every cell), cells in order.  The rows of a window
++            // see up to R - 1 cells more than row 0, so only the last cells of the last chunk need the per-row stop (a select).
++            const int vb = (i - NT) * TC, cnt = min(TC, nmax - vb), kall = R == 1 ? cnt : max(0, min(cnt, n[0] - vb));
++#pragma unroll 4
++            for (int k = 0; k < kall; ++k) {
++                const float x = v_value(*reinterpret_cast<const VC*>(slot + (size_t) k * VB), dim, warp);
++#pragma unroll
++                for (int r = 0; r < R; ++r) {
++                    const float4 a = *reinterpret_cast<const float4*>(scores + ((size_t) r * C + vb + k) * G);
++                    const float4 b = *reinterpret_cast<const float4*>(scores + ((size_t) r * C + vb + k) * G + 4);
++                    acc[r][0] = fmaf(a.x, x, acc[r][0]); acc[r][1] = fmaf(a.y, x, acc[r][1]);
++                    acc[r][2] = fmaf(a.z, x, acc[r][2]); acc[r][3] = fmaf(a.w, x, acc[r][3]);
++                    acc[r][4] = fmaf(b.x, x, acc[r][4]); acc[r][5] = fmaf(b.y, x, acc[r][5]);
++                    acc[r][6] = fmaf(b.z, x, acc[r][6]); acc[r][7] = fmaf(b.w, x, acc[r][7]);
++                }
++            }
++            if (R > 1)
++                for (int k = kall; k < cnt; ++k) {
++                    const float x = v_value(*reinterpret_cast<const VC*>(slot + (size_t) k * VB), dim, warp);
++#pragma unroll
++                    for (int r = 0; r < R; ++r) {
++                        if (vb + k < n[r]) {
++                            const float4 a = *reinterpret_cast<const float4*>(scores + ((size_t) r * C + vb + k) * G);
++                            const float4 b = *reinterpret_cast<const float4*>(scores + ((size_t) r * C + vb + k) * G + 4);
++                            acc[r][0] = fmaf(a.x, x, acc[r][0]); acc[r][1] = fmaf(a.y, x, acc[r][1]);
++                            acc[r][2] = fmaf(a.z, x, acc[r][2]); acc[r][3] = fmaf(a.w, x, acc[r][3]);
++                            acc[r][4] = fmaf(b.x, x, acc[r][4]); acc[r][5] = fmaf(b.y, x, acc[r][5]);
++                            acc[r][6] = fmaf(b.z, x, acc[r][6]); acc[r][7] = fmaf(b.w, x, acc[r][7]);
++                        }
++                    }
++                }
++        }
++    }
++    cp_wait<0>();
++#pragma unroll
++    for (int r = 0; r < R; ++r) {
++        if (n[r] > 0) {
++#pragma unroll
++            for (int h = 0; h < G; ++h) {
++                const size_t out = ((size_t) (tb + r - t0) * H + kvh * G + h) * chunks + blockIdx.x;
++                pacc[out * D + dim] = acc[r][h];
++                if (tid == 0) { pm[out] = stat[r][h]; pl[out] = stat[r][G + h]; }
++            }
++        }
++    }
++}
++
++// Host side of part_q8x: R rows per block (a window's rows share one pass over the cache).  A window of nt rows from t0 is
++// split into launches of whole groups (nt = 3: one launch of R = 3; 8: R = 4 twice; 7: R = 4, then R = 3).  one_row: the
++// batch rows mode, whose rows have different caches.  STRATA_Q36_ATTN_OLD=1 runs part_q8 (the A/B and the VERIFY
++// reference); STRATA_Q36_ATTN_ROWS=n caps R (tests).  Only for 8 query heads per KV head (Sage's 16 / 2).
++// STRATA_Q36_ATTN_MMA: 0/off/false/no -> off, 1/on/true/yes -> on, unset -> off (--attn-mma sets mma_enabled() too); anything else is said and ignored
++inline int env_tri(const char* name) {   // 0/off/false/no -> 0, 1/on/true/yes -> 1, unset -> -1; anything else is said and counts as unset
++    const char* v = std::getenv(name);
++    if (v == nullptr || *v == '\0') return -1;
++    std::string x(v);
++    for (char& c : x) c = (char) std::tolower((unsigned char) c);
++    if (x == "0" || x == "off" || x == "false" || x == "no") return 0;
++    if (x == "1" || x == "on" || x == "true" || x == "yes") return 1;
++    std::fprintf(stderr, "strata-q36: %s=%s: not 0 / off / false / no or 1 / on / true / yes, ignored\n", name, v);
++    return -1;
++}
++// the tensor-core kernel part_q8m for the int8 cache (not bit-identical, sm_80+)
++inline bool& mma_enabled() {
++    static bool on = env_tri("STRATA_Q36_ATTN_MMA") == 1;
++    return on;
++}
++template<class Rows>
++inline void launch_part_q8m(const float* q, const q8_cell* kc, const q8_cell* vc, const int32_t* pos0, int t0, int nt, int H,
++                            int HKV, int ctx, float scale, int nc, int chunks, float* pacc, float* pm, float* pl, Rows rs,
++                            bool one_row, cudaStream_t st, int rows_cap = 0);
++
++template<int R, class VC, class Rows>
++inline void launch_part_q8x_r(const float* q, const q8_cell* kc, const VC* vc, const int32_t* pos0, int rb, int rows, int t0,
++                              int H, int HKV, int ctx, float scale, int nc, int chunks, float* pacc, float* pm, float* pl,
++                              Rows rs, cudaStream_t st) {
++    constexpr int TC = 32, S = 4;
++    const size_t smem = (size_t) S * TC * sizeof(q8_cell) + (size_t) R * 256 * 8 * sizeof(float);
++    static bool opted = false;
++    if (!opted) {
++#ifndef __HIPCC__
++        if (cudaFuncSetAttribute(part_q8x<R, TC, S, VC, Rows>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) smem) != cudaSuccess)
++            std::fprintf(stderr, "strata-q36: part_q8x<%d>: %zu bytes of shared memory refused\n", R, smem);
++#endif
++        opted = true;
++    }
++    part_q8x<R, TC, S, VC, Rows><<<dim3(nc, rows / R * HKV), 256, smem, st>>>(q, kc, vc, pos0, rb, t0, H, HKV, ctx, scale,
++                                                                             chunks, pacc, pm, pl, rs);
++}
++template<class VC, class Rows>
++inline void launch_part_q8x(const float* q, const q8_cell* kc, const VC* vc, const int32_t* pos0, int t0, int nt, int H, int HKV,
++                            int ctx, float scale, int nc, int chunks, float* pacc, float* pm, float* pl, Rows rs, bool one_row,
++                            cudaStream_t st, int rows_cap = 0) {
++#ifdef __HIPCC__
++    static const bool old = true;   // HIP not built: part_q8 only
++#else
++    static const bool old = [] {
++        if (std::getenv("STRATA_Q36_ATTN_OLD") != nullptr) return true;
++        int dev = 0, major = 0;   // part_q8x streams the cache with cp.async (sm_80+): older cards keep part_q8
++        if (cudaGetDevice(&dev) == cudaSuccess && cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev) == cudaSuccess &&
++            major < 8) {
++            std::fprintf(stderr, "strata-q36: the shared-memory decode attention needs sm_80+ (this card is sm_%d): using part_q8\n", major);
++            return true;
++        }
++        return false;
++    }();
++#endif
++    static const int cap = [] { const char* v = std::getenv("STRATA_Q36_ATTN_ROWS"); return v ? std::atoi(v) : 4; }();
++    if (old || H / HKV != 8) {   // (part_q8x is the 8-heads-per-KV-head case: Sage's 16 / 2)
++        part_q8<<<dim3(nc, nt * HKV), 256, 0, st>>>(q, kc, vc, pos0, t0, H, HKV, ctx, scale, chunks, pacc, pm, pl, rs);
++        return;
++    }
++    if constexpr (std::is_same<VC, q8_cell>::value) {
++        if (mma_enabled()) {   // not bit-identical: tensor cores, the int8 V only
++            launch_part_q8m(q, kc, vc, pos0, t0, nt, H, HKV, ctx, scale, nc, chunks, pacc, pm, pl, rs, one_row, st, rows_cap);
++            return;
++        }
++    }
++    const int rcap = std::max(1, std::min(one_row ? 1 : (rows_cap > 0 ? rows_cap : cap), 4));
++    for (int rb = t0, rem = nt; rem > 0;) {
++        const int R = std::min(rem, rcap), rows = rem / R * R;
++        switch (R) {
++            case 1: launch_part_q8x_r<1>(q, kc, vc, pos0, rb, rows, t0, H, HKV, ctx, scale, nc, chunks, pacc, pm, pl, rs, st); break;
++            case 2: launch_part_q8x_r<2>(q, kc, vc, pos0, rb, rows, t0, H, HKV, ctx, scale, nc, chunks, pacc, pm, pl, rs, st); break;
++            case 3: launch_part_q8x_r<3>(q, kc, vc, pos0, rb, rows, t0, H, HKV, ctx, scale, nc, chunks, pacc, pm, pl, rs, st); break;
++            default: launch_part_q8x_r<4>(q, kc, vc, pos0, rb, rows, t0, H, HKV, ctx, scale, nc, chunks, pacc, pm, pl, rs, st); break;
++        }
++        rb += rows;
++        rem -= rows;
++    }
++}
++
++// ---- part_q8m: part_q8x on tensor cores (STRATA_Q36_ATTN_MMA=1; not bit-identical, the int8 cache only) -----------------------------
++// part_q8x keeps part_q8's fp32 arithmetic bit for bit and is limited by its instruction count (310 us a row at 262K cells: a
++// 3-row window is compute-bound at ~925 us where its bytes need ~350).  Here the scores and the values are mma.sync m16n8k16
++// products (fp16 inputs, fp32 accumulation) of a window's 8R query vectors against the tile in shared memory:
++//  - scores S = Q K^T: Q (8R x 256) is rounded to fp16 once; K enters as the exact int8 values (an int8 pair becomes a half2 with
++//    two integer ops: s + 128 into the mantissa of 1024, minus 1152), two k-steps (one q8_0 block of 32 dims) per accumulator,
++//    and the block's fp32 scale d[cell][b] is applied to the partial sum in fp32;
++//  - softmax per query row in fp32 over the chunk (the chunk max, as in part_q8);
++//  - values O = P V: A = P x d_v[cell][b] (the cell's scale of the warp's 32-dim block) rounded to fp16, B = the exact int8 values.
++// The rounding of q, of P x d and of the products is the only difference from part_q8 (fp16: 2^-11 relative); the partials have part_q8's
++// layout, merge is unchanged.  Each output element depends only on its own row, so a decode step and a verify window agree bit for bit.
++// Dynamic shared memory: S * TC * 288 + 16 * MT * 264 * 2 (Q) + 8R * 260 * 4 (scores), MT = ceil(8R / 16).
++#if defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 800 && !defined(__HIPCC__)
++#define Q36A_MMA 1
++__device__ __forceinline__ void mma16816(float (&c)[4], const unsigned (&a)[4], unsigned b0, unsigned b1) {
++    asm volatile("mma.sync.aligned.m16n8k16.row.col.f32.f16.f16.f32 {%0,%1,%2,%3}, {%4,%5,%6,%7}, {%8,%9}, {%0,%1,%2,%3};\n"
++                 : "+f"(c[0]), "+f"(c[1]), "+f"(c[2]), "+f"(c[3])
++                 : "r"(a[0]), "r"(a[1]), "r"(a[2]), "r"(a[3]), "r"(b0), "r"(b1));
++}
++__device__ __forceinline__ void ldsm4(unsigned (&r)[4], const void* p) {
++    asm volatile("ldmatrix.sync.aligned.m8n8.x4.shared.b16 {%0,%1,%2,%3}, [%4];\n"
++                 : "=r"(r[0]), "=r"(r[1]), "=r"(r[2]), "=r"(r[3])
++                 : "r"((unsigned) __cvta_generic_to_shared(p)));
++}
++// two int8 values (bytes 0 and 1 of v) as an exact half2
++__device__ __forceinline__ unsigned i8x2_to_h2(unsigned v) {
++    const unsigned r = __byte_perm(v ^ 0x8080u, 0x64646464u, 0x4140u);   // [s0 + 128, 0x64, s1 + 128, 0x64] = 1024 + s + 128 as halves
++    const __half2 h = __hsub2(*reinterpret_cast<const __half2*>(&r), __float2half2_rn(1152.f));
++    return *reinterpret_cast<const unsigned*>(&h);
++}
++__device__ __forceinline__ unsigned pack_h2(float lo, float hi) {
++    const __half2 h = __floats2half2_rn(lo, hi);
++    return *reinterpret_cast<const unsigned*>(&h);
++}
++#endif
++
++template<int R, int TC, int S, class Rows>
++__global__ void __launch_bounds__(256) part_q8m(const float* q, const q8_cell* kc, const q8_cell* vc, const int32_t* pos0, int rb,
++                                                int t0, int H, int HKV, int ctx, float scale, int chunks, float* pacc, float* pm,
++                                                float* pl, Rows rs) {
++#ifdef Q36A_MMA
++    constexpr int D = 256, C = 256, G = 8, KB = sizeof(q8_cell), M = 8 * R, MT = (M + 15) / 16, QS = 264, SCS = 260;
++    static_assert(C % TC == 0 && TC == 32 && S >= 3 && R >= 1 && R <= 4, "tile ring");
++    extern __shared__ __align__(16) unsigned char sm[];
++    __half* Qs = reinterpret_cast<__half*>(sm + (size_t) S * TC * KB);                                     // [16 MT][QS]
++    float* Sc = reinterpret_cast<float*>(sm + (size_t) S * TC * KB + (size_t) 16 * MT * QS * sizeof(__half));   // [M][SCS]
++    __shared__ float stat[M][2];
++    const int tid = threadIdx.x, lane = tid & 31, warp = tid >> 5, g = lane >> 2, t = lane & 3;
++    const int kvh = blockIdx.y % HKV;
++    const int tb = rb + (blockIdx.y / HKV) * R;
++    const int p0 = blockIdx.x * C;
++    const int np0 = (rs.cell ? rs.cell[tb] : *pos0 + tb) + 1 - p0;   // row 0's cells in this chunk (row r has np0 + r, at most C)
++    const int nmax = min(C, np0 + R - 1);
++    if (nmax <= 0) return;
++    if (rs.kc) {   // batch rows (R == 1)
++        kc = reinterpret_cast<const q8_cell*>(rs.kc[rs.slot[tb]]);
++        vc = reinterpret_cast<const q8_cell*>(rs.vc[rs.slot[tb]]);
++    }
++    const size_t cell = (size_t) kvh * ctx + p0;
++    const unsigned char* kbase = reinterpret_cast<const unsigned char*>(kc + cell);
++    const unsigned char* vbase = reinterpret_cast<const unsigned char*>(vc + cell);
++    const int NT = (nmax + TC - 1) / TC;
++    auto issue = [&](int i) {
++        if (i < 2 * NT) {
++            const bool isv = i >= NT;
++            const int b = (isv ? i - NT : i) * TC;
++            const unsigned char* src = (isv ? vbase : kbase) + (size_t) b * KB;
++            unsigned char* dst = sm + (size_t) (i % S) * TC * KB;
++            const int nch = min(TC, nmax - b) * KB / 16;
++            for (int j = tid; j < nch; j += 256) cp16(dst + 16 * j, src + 16 * j);
++        }
++        cp_commit();
++    };
++    for (int i = 0; i < S - 1; ++i) issue(i);
++    // the window's queries as fp16 (rows past 8R are zero: the second m-tile of a 24-row window)
++    for (int idx = tid; idx < 16 * MT * D; idx += 256) {
++        const int m = idx / D, d = idx % D;
++        Qs[m * QS + d] = __float2half_rn(m < M ? q[((size_t) (tb + (m >> 3)) * H + kvh * G + (m & 7)) * D + d] : 0.f);
++    }
++    float oacc[MT][4][4];
++#pragma unroll
++    for (int mi = 0; mi < MT; ++mi)
++#pragma unroll
++        for (int j = 0; j < 4; ++j)
++#pragma unroll
++            for (int e = 0; e < 4; ++e) oacc[mi][j][e] = 0.f;
++    for (int i = 0; i < 2 * NT; ++i) {
++        cp_wait<S - 2>();
++        __syncthreads();
++        issue(i + S - 1);
++        const unsigned char* slot = sm + (size_t) (i % S) * TC * KB;
++        if (i < NT) {
++            // scores of the tile's 4 n-tiles (8 cells each): warp = (n-tile, m-tile), 16 k-steps of 16 dims
++            const int ntl = warp & 3, mi = warp >> 2;
++            if (mi < MT) {
++                const unsigned char* krow = slot + (size_t) (ntl * 8 + g) * KB;           // this lane's B column: cell ntl * 8 + g
++                const unsigned char* sp = slot + (size_t) (ntl * 8 + 2 * t) * KB + 256;   // scales of the C columns' cells (2 t, 2 t + 1)
++                float sacc[4] = {0.f, 0.f, 0.f, 0.f};
++#pragma unroll
++                for (int blk = 0; blk < 8; ++blk) {
++                    float acc[4] = {0.f, 0.f, 0.f, 0.f};
++#pragma unroll
++                    for (int h2 = 0; h2 < 2; ++h2) {
++                        const int ks = blk * 2 + h2;
++                        unsigned a[4];
++                        ldsm4(a, Qs + (size_t) (mi * 16 + (lane & 15)) * QS + ks * 16 + (lane >> 4) * 8);
++                        const unsigned v0 = *reinterpret_cast<const unsigned short*>(krow + ks * 16 + 2 * t);
++                        const unsigned v1 = *reinterpret_cast<const unsigned short*>(krow + ks * 16 + 2 * t + 8);
++                        mma16816(acc, a, i8x2_to_h2(v0), i8x2_to_h2(v1));
++                    }
++                    const float d0 = *reinterpret_cast<const float*>(sp + 4 * blk), d1 = *reinterpret_cast<const float*>(sp + KB + 4 * blk);
++                    sacc[0] = fmaf(d0, acc[0], sacc[0]); sacc[1] = fmaf(d1, acc[1], sacc[1]);
++                    sacc[2] = fmaf(d0, acc[2], sacc[2]); sacc[3] = fmaf(d1, acc[3], sacc[3]);
++                }
++                const int col = i * TC + ntl * 8 + 2 * t, m0 = mi * 16 + g;
++                if (m0 < M) *reinterpret_cast<float2*>(Sc + m0 * SCS + col) = make_float2(sacc[0] * scale, sacc[1] * scale);
++                if (m0 + 8 < M) *reinterpret_cast<float2*>(Sc + (m0 + 8) * SCS + col) = make_float2(sacc[2] * scale, sacc[3] * scale);
++            }
++        } else {
++            if (i == NT) {   // softmax per query row over the chunk (cells past the row's limit weigh 0)
++                for (int m = warp; m < M; m += 8) {
++                    const int nn = min(C, np0 + (m >> 3));
++                    float* row = Sc + m * SCS;
++                    float mx = -INFINITY;
++                    for (int k = lane; k < C; k += 32)
++                        if (k < nn) mx = fmaxf(mx, row[k]);
++                    mx = warp_max(mx);
++                    float den = 0.f;
++                    for (int k = lane; k < C; k += 32) {
++                        const float e = k < nn ? expf(row[k] - mx) : 0.f;
++                        row[k] = e;
++                        den += e;
++                    }
++                    den = warp_sum(den);
++                    if (lane == 0) { stat[m][0] = mx; stat[m][1] = den; }
++                }
++                __syncthreads();
++            }
++            // values: warp w owns dims 32 w .. 32 w + 31 (four n-tiles), two k-steps of 16 cells per tile
++            const int vt = i - NT;
++#pragma unroll
++            for (int ks = 0; ks < 2; ++ks) {
++                const int kl = ks * 16 + 2 * t, c0 = vt * TC + kl;   // tile-local and chunk-local first cell of this lane's pair
++                float dv[4];
++#pragma unroll
++                for (int e = 0; e < 4; ++e) {
++                    const int off = (e & 1) + (e >> 1) * 8;
++                    dv[e] = c0 + off < nmax ? *reinterpret_cast<const float*>(slot + (size_t) (kl + off) * KB + 256 + 4 * warp) : 0.f;
++                }
++                unsigned b0[4], b1[4];
++#pragma unroll
++                for (int j = 0; j < 4; ++j) {
++                    const unsigned char* col = slot + warp * 32 + j * 8 + g;
++                    b0[j] = i8x2_to_h2((unsigned) col[(size_t) kl * KB] | ((unsigned) col[(size_t) (kl + 1) * KB] << 8));
++                    b1[j] = i8x2_to_h2((unsigned) col[(size_t) (kl + 8) * KB] | ((unsigned) col[(size_t) (kl + 9) * KB] << 8));
++                }
++#pragma unroll
++                for (int mi = 0; mi < MT; ++mi) {
++                    const int m0 = mi * 16 + g, m1 = m0 + 8;
++                    const float2 p00 = m0 < M ? *reinterpret_cast<const float2*>(Sc + m0 * SCS + c0) : make_float2(0.f, 0.f);
++                    const float2 p01 = m0 < M ? *reinterpret_cast<const float2*>(Sc + m0 * SCS + c0 + 8) : make_float2(0.f, 0.f);
++                    const float2 p10 = m1 < M ? *reinterpret_cast<const float2*>(Sc + m1 * SCS + c0) : make_float2(0.f, 0.f);
++                    const float2 p11 = m1 < M ? *reinterpret_cast<const float2*>(Sc + m1 * SCS + c0 + 8) : make_float2(0.f, 0.f);
++                    unsigned a[4];
++                    a[0] = pack_h2(p00.x * dv[0], p00.y * dv[1]);
++                    a[1] = pack_h2(p10.x * dv[0], p10.y * dv[1]);
++                    a[2] = pack_h2(p01.x * dv[2], p01.y * dv[3]);
++                    a[3] = pack_h2(p11.x * dv[2], p11.y * dv[3]);
++#pragma unroll
++                    for (int j = 0; j < 4; ++j) mma16816(oacc[mi][j], a, b0[j], b1[j]);
++                }
++            }
++        }
++    }
++    cp_wait<0>();
++#pragma unroll
++    for (int mi = 0; mi < MT; ++mi)
++#pragma unroll
++        for (int hf = 0; hf < 2; ++hf) {
++            const int m = mi * 16 + g + hf * 8;
++            if (m < M && np0 + (m >> 3) > 0) {
++                const size_t out = ((size_t) (tb + (m >> 3) - t0) * H + kvh * G + (m & 7)) * chunks + blockIdx.x;
++#pragma unroll
++                for (int j = 0; j < 4; ++j)
++                    *reinterpret_cast<float2*>(pacc + out * D + warp * 32 + j * 8 + 2 * t) =
++                        make_float2(oacc[mi][j][2 * hf], oacc[mi][j][2 * hf + 1]);
++            }
++        }
++    if (tid < M && np0 + (tid >> 3) > 0) {
++        const size_t out = ((size_t) (tb + (tid >> 3) - t0) * H + kvh * G + (tid & 7)) * chunks + blockIdx.x;
++        pm[out] = stat[tid][0];
++        pl[out] = stat[tid][1];
++    }
++#endif
++}
++
++template<int R, class Rows>
++inline void launch_part_q8m_r(const float* q, const q8_cell* kc, const q8_cell* vc, const int32_t* pos0, int rb, int rows, int t0,
++                              int H, int HKV, int ctx, float scale, int nc, int chunks, float* pacc, float* pm, float* pl,
++                              Rows rs, cudaStream_t st) {
++    constexpr int TC = 32, S = 3, M = 8 * R, MT = (M + 15) / 16;
++    const size_t smem = (size_t) S * TC * sizeof(q8_cell) + (size_t) 16 * MT * 264 * sizeof(__half) + (size_t) M * 260 * sizeof(float);
++    static bool opted = false;
++    if (!opted) {
++#ifndef __HIPCC__
++        if (cudaFuncSetAttribute(part_q8m<R, TC, S, Rows>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) smem) != cudaSuccess)
++            std::fprintf(stderr, "strata-q36: part_q8m<%d>: %zu bytes of shared memory refused\n", R, smem);
++#endif
++        opted = true;
++    }
++    part_q8m<R, TC, S, Rows><<<dim3(nc, rows / R * HKV), 256, smem, st>>>(q, kc, vc, pos0, rb, t0, H, HKV, ctx, scale, chunks, pacc,
++                                                                        pm, pl, rs);
++}
++// A window of nt rows from t0 in whole groups of at most rows_cap (default 4) rows, as launch_part_q8x.
++template<class Rows>
++inline void launch_part_q8m(const float* q, const q8_cell* kc, const q8_cell* vc, const int32_t* pos0, int t0, int nt, int H,
++                            int HKV, int ctx, float scale, int nc, int chunks, float* pacc, float* pm, float* pl, Rows rs,
++                            bool one_row, cudaStream_t st, int rows_cap) {
++    const int rcap = std::max(1, std::min(one_row ? 1 : (rows_cap > 0 ? rows_cap : 4), 4));
++    for (int rb = t0, rem = nt; rem > 0;) {
++        const int R = std::min(rem, rcap), rows = rem / R * R;
++        switch (R) {
++            case 1: launch_part_q8m_r<1>(q, kc, vc, pos0, rb, rows, t0, H, HKV, ctx, scale, nc, chunks, pacc, pm, pl, rs, st); break;
++            case 2: launch_part_q8m_r<2>(q, kc, vc, pos0, rb, rows, t0, H, HKV, ctx, scale, nc, chunks, pacc, pm, pl, rs, st); break;
++            case 3: launch_part_q8m_r<3>(q, kc, vc, pos0, rb, rows, t0, H, HKV, ctx, scale, nc, chunks, pacc, pm, pl, rs, st); break;
++            default: launch_part_q8m_r<4>(q, kc, vc, pos0, rb, rows, t0, H, HKV, ctx, scale, nc, chunks, pacc, pm, pl, rs, st); break;
++        }
++        rb += rows;
++        rem -= rows;
++    }
++}
++
++// The chunks merged, times sigmoid(gate), as k_attn_merge (same partials, same result up to the
++// order of the sums), with the work spread wider: k_attn_merge runs a block per query row (16
++// blocks for a decode step) walking every chunk, here a block per (row, 32 dims) has its 8 warps
++// take every 8th chunk. Grid (query rows, 8), 256 threads.
++template<class Rows>
++__global__ void __launch_bounds__(256) merge(const float* pacc, const float* pm, const float* pl,
++                                             const float* gate, const int32_t* pos0, int t0, int H,
++                                             int chunks, float* out, Rows rs) {
++    constexpr int D = 256, C = 256;
++    __shared__ float smax[8], sden[8], snum[8][32];
++    const int tid = threadIdx.x, lane = tid & 31, warp = tid >> 5;
++    const int row = blockIdx.x, t = t0 + row / H, h = row % H, dim = blockIdx.y * 32 + lane;
++    const int npos = (rs.cell ? rs.cell[t] : *pos0 + t) + 1;
++    const int nc = (npos + C - 1) / C;
++    const size_t r0 = (size_t) row * chunks;
++    float M = -INFINITY;
++    for (int c = tid; c < nc; c += 256) M = fmaxf(M, pm[r0 + c]);
++    M = warp_max(M);
++    if (lane == 0) smax[warp] = M;
++    __syncthreads();
++#pragma unroll
++    for (int w = 0; w < 8; ++w) M = fmaxf(M, smax[w]);
++    float num = 0.f, den = 0.f;
++    for (int c = warp; c < nc; c += 8) {
++        const float w = expf(pm[r0 + c] - M);
++        num += w * pacc[(r0 + c) * D + dim];
++        den += w * pl[r0 + c];
++    }
++    snum[warp][lane] = num;
++    if (lane == 0) sden[warp] = den;
++    __syncthreads();
++    if (warp == 0) {
++        num = 0.f; den = 0.f;
++#pragma unroll
++        for (int w = 0; w < 8; ++w) { num += snum[w][lane]; den += sden[w]; }
++        const size_t gi = ((size_t) t * H + h) * D + dim;
++        // no gate: k8v4's rotated rows, gated by unrotate_gate
++        out[gi] = gate ? num / den * (1.0f / (1.0f + expf(-gate[gi]))) : num / den;
++    }
++}
++
++
++// k8v4: attention rows of 256 that mix rotated values, rotated back (the orthonormal Walsh-Hadamard transform
++// is its own inverse; same butterflies as kv_q4.cu's fwht256_kernel) and times sigmoid(gate). A warp per row,
++// value 32 i + lane in register i. Grid (rows), 32 threads.
++__global__ void __launch_bounds__(32) unrotate_gate(float* att, const float* gate) {
++    const int lane = threadIdx.x;
++    float* row = att + (size_t) blockIdx.x * 256;
++    const float* g = gate + (size_t) blockIdx.x * 256;
++    float r[8];
++#pragma unroll
++    for (int i = 0; i < 8; ++i) r[i] = row[32 * i + lane] * (1.f / 16.f);
++#pragma unroll
++    for (int h = 1; h < 32; h *= 2)
++#pragma unroll
++        for (int i = 0; i < 8; ++i) {
++            const float o = __shfl_xor_sync(0xffffffffu, r[i], h, 32);
++            r[i] = (lane & h) == 0 ? r[i] + o : o - r[i];
++        }
++#pragma unroll
++    for (int step = 1; step < 8; step *= 2)
++#pragma unroll
++        for (int i = 0; i < 8; ++i)
++            if ((i & step) == 0) {
++                const float x = r[i], y = r[i + step];
++                r[i] = x + y;
++                r[i + step] = x - y;
++            }
++#pragma unroll
++    for (int i = 0; i < 8; ++i) row[32 * i + lane] = r[i] * (1.0f / (1.0f + expf(-g[32 * i + lane])));
++}
++
++} // namespace q36attn
+diff --git a/src/qwen35/q36_engine.cu b/src/qwen35/q36_engine.cu
+index 1001437..8b5eee5 100644
+--- a/src/qwen35/q36_engine.cu
++++ b/src/qwen35/q36_engine.cu
+@@ -15,7 +15,11 @@
+ //   * decode one token at a time from a captured graph (positions on the device), or with --no-graph eagerly.
+ //
+ // Modes: --serve (serve/server.py's engine protocol: READY / GEN / T / DONE / STOP / PP), --tokens IDS [--n N]
+-// [--force IDS] [--dump-full-logits F] (tools/qwen35/kl.py's reference interface), --bench-pp N / --bench-tg N.
++// [--force IDS] [--dump-full-logits F] (tools/qwen35/kl.py's reference interface; --tokens-file F reads IDS from a
++// file), --bench-pp N / --bench-tg N.  The opt-ins (--kv, --gqa-attn, ...): docs/QWEN36.md.
++#include <fstream>
++#include <iterator>
++
+ #include "strata/artifact/gguf_reader.hpp"
+ #include "strata/core/family_layout.hpp"
+ #include "strata/kernels/fused_gdn.hpp"
+@@ -28,6 +32,7 @@
+ #include "strata/qwen35/engine.hpp"
+ #include "strata/qwen35/sampling.hpp"
+ #include "q36_kernels.cuh"
++#include "q36_attn.cuh"
+ #if defined(STRATA_Q36_CPU_POOL)
+ #include "strata/kernels/cpu/native_expert.hpp"
+ #include "strata/kernels/cpu/pool.hpp"
+@@ -40,6 +45,7 @@
+ #include <algorithm>
+ #include <cctype>
+ #include <atomic>
++#include <cerrno>
+ #include <chrono>
+ #include <cmath>
+ #include <condition_variable>
+@@ -58,6 +64,13 @@
+ #include <thread>
+ #include <tuple>
+ #include <type_traits>
++
++#ifndef _WIN32
++#include <fcntl.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <unistd.h>
++#endif
+ #include <vector>
+ 
+ namespace {
+@@ -248,24 +261,43 @@ struct RowSel {
+     float* const* vc = nullptr;
+ };
+ 
++/// The int8 K / V cache (--kv int8): a cell of a KV head is HD int8 values then HD / 32 fp32 scales (llama.cpp's q8_0
++/// grid: per 32 values, d = amax / 127, q = round(x / d)), kv_cell_bytes(HD) bytes, cells ctx apart per head as in the
++/// fp32 cache.  The fp32 cache's cell is HD floats.
++__host__ __device__ constexpr inline size_t kv_cell_bytes(int HD, bool kv8) { return kv8 ? (size_t) HD + (size_t) HD / 32 * 4 : (size_t) HD * 4; }
++/// Value i of a cell into the int8 cache row r (every lane of the warp holds one of the 32 values of its block).
++__device__ __forceinline__ void kv8_store(uint8_t* r, int HD, int i, float x) {
++    float a = fabsf(x);
++    for (int o = 16; o > 0; o >>= 1) a = fmaxf(a, __shfl_xor_sync(0xffffffffu, a, o));
++    const float d = a / 127.f;
++    reinterpret_cast<int8_t*>(r)[i] = (int8_t) (d > 0.f ? __float2int_rn(x / d) : 0);
++    if ((i & 31) == 0) reinterpret_cast<float*>(r + HD)[i >> 5] = d;
++}
++__device__ __forceinline__ float kv8_load(const uint8_t* r, int HD, int i) {
++    return (float) reinterpret_cast<const int8_t*>(r)[i] * reinterpret_cast<const float*>(r + HD)[i >> 5];
++}
++static_assert(sizeof(q36attn::q8_cell) == kv_cell_bytes(256, true), "the grouped-query kernel's int8 cell");
+ /// The attention layer's per-token preparation for T rows at positions *pos0 + t: q (from the [q | gate] pairs) and k
+ /// RMS-normed per head with their weights, NEOX RoPE over the first n_rot dims, k / v into the cache, the gate kept.
+ /// Rotary position of a cell: the cell itself (text) plus *rdelta (what the pictures before a text run did not use
+ /// of their cells, see mrope), or, with `mtab` (a request's prompt cells, device int32 [cell][3] = t, h, w), the
+ /// interleaved M-RoPE position (llama.cpp's IMROPE with sections 11 / 11 / 10: pair p takes stream p % 3).
+-/// grid (H + HKV, T), block 256 (HD <= 256).
++/// grid (H + HKV, T), block 256 (HD <= 256).  KV: float, or __half (--kv fp16, #3641); KV8 (--kv int8, with V4 k8v4)
++/// with KV = float.  (Template arguments, so that the fp32 cache's kernel is the one it was.)
++template<class KV, bool KV8, bool V4>
+ __global__ void k_attn_prep(const float* qg, const float* kx, const float* vx, const float* qw, const float* kw,
+-                            float* q, float* gate, float* kc, float* vc, int H, int HKV, int HD, int n_rot,
++                            float* q, float* gate, KV* kc, KV* vc, int H, int HKV, int HD, int n_rot,
+                             const int32_t* pos0, int ctx, float base, float eps, const int32_t* rdelta,
+                             const int32_t* mtab, RowSel rs) {
+     __shared__ float sh[kThreads];
+     __shared__ float buf[256];
++    __shared__ float vbuf[V4 ? 256 : 1];
+     const int head = blockIdx.x, t = blockIdx.y;
+     const int pos = rs.cell ? rs.cell[t] : *pos0 + t;
+     const int dl = rs.delta ? rs.delta[t] : (rdelta ? *rdelta : 0);
+     if (rs.kc) {
+-        kc = rs.kc[rs.slot[t]];
+-        vc = rs.vc[rs.slot[t]];
++        kc = reinterpret_cast<KV*>(rs.kc[rs.slot[t]]);
++        vc = reinterpret_cast<KV*>(rs.vc[rs.slot[t]]);
+     }
+     const bool isq = head < H;
+     const float* src = isq ? qg + ((size_t) t * H + head) * 2 * HD : kx + ((size_t) t * HKV + head - H) * HD;
+@@ -291,14 +323,25 @@ __global__ void k_attn_prep(const float* qg, const float* kx, const float* vx, c
+         gate[((size_t) t * H + head) * HD + i] = qg[((size_t) t * H + head) * 2 * HD + HD + i];
+     } else {
+         const int kh = head - H;
+-        kc[((size_t) kh * ctx + pos) * HD + i] = v;
+-        vc[((size_t) kh * ctx + pos) * HD + i] = vx[((size_t) t * HKV + kh) * HD + i];
++        const float vv = vx[((size_t) t * HKV + kh) * HD + i];
++        if (KV8) {   // HD % 32 == 0: whole warps per q8_0 block
++            const size_t cell = ((size_t) kh * ctx + pos) * kv_cell_bytes(HD, true);
++            kv8_store(reinterpret_cast<uint8_t*>(kc) + cell, HD, i, v);
++            if (V4)   // --kv k8v4: HD == 256, every thread of the block here
++                q36attn::kv4_store(reinterpret_cast<uint8_t*>(vc) + ((size_t) kh * ctx + pos) * sizeof(q36attn::q4_cell), i, vv, vbuf);
++            else
++                kv8_store(reinterpret_cast<uint8_t*>(vc) + cell, HD, i, vv);
++        } else {
++            kc[((size_t) kh * ctx + pos) * HD + i] = (KV) v;
++            vc[((size_t) kh * ctx + pos) * HD + i] = (KV) vv;
++        }
+     }
+ }
+ 
+ /// Split-K attention, one block per (chunk of 256 cells, query row): query row qi = t * H + h (t from t0) sees the
+ /// cells [0, *pos0 + t].  Writes the chunk's partial accumulator, max and sum; chunks past the query's cells write
+-/// nothing (the merge stops before them).  grid (n_chunk, n_rows), block 256, HD == 256.
++/// nothing (the merge stops before them).  grid (n_chunk, n_rows), block 256, HD == 256.  KV8: the int8 cache's cells.
++template<bool KV8>
+ __global__ void k_attn_part(const float* q, const float* kc, const float* vc, const int32_t* pos0, int t0, int H,
+                             int HKV, int ctx, float scale, int n_chunk, float* pacc, float* pm, float* pl, RowSel rs) {
+     constexpr int HD = 256;
+@@ -317,10 +360,29 @@ __global__ void k_attn_part(const float* q, const float* kc, const float* vc, co
+     __syncthreads();
+     const int p = p0 + j;
+     float s = -INFINITY;
++    constexpr size_t CB8 = HD + HD / 32 * 4;
+     if (p < npos) {
+-        const float* kp = kc + ((size_t) kvh * ctx + p) * HD;
+         float a = 0.f;
+-        for (int i = 0; i < HD; ++i) a += qs[i] * kp[i];
++        if (KV8) {
++            const uint8_t* kr = reinterpret_cast<const uint8_t*>(kc) + ((size_t) kvh * ctx + p) * CB8;
++            const int8_t* kq = reinterpret_cast<const int8_t*>(kr);
++            const float* kd = reinterpret_cast<const float*>(kr + HD);
++            const int4* k4 = reinterpret_cast<const int4*>(kq);   // cells are 288 bytes apart: 16-byte aligned
++            for (int b = 0; b < HD / 32; ++b) {
++                float ab = 0.f;
++#pragma unroll
++                for (int u = 0; u < 2; ++u) {
++                    const int4 w = k4[b * 2 + u];
++                    const int8_t* c8 = reinterpret_cast<const int8_t*>(&w);
++#pragma unroll
++                    for (int z = 0; z < 16; ++z) ab += qs[b * 32 + u * 16 + z] * (float) c8[z];
++                }
++                a += ab * kd[b];
++            }
++        } else {
++            const float* kp = kc + ((size_t) kvh * ctx + p) * HD;
++            for (int i = 0; i < HD; ++i) a += qs[i] * kp[i];
++        }
+         s = a * scale;
+     }
+     const float m = block_max(s, sh);
+@@ -329,8 +391,13 @@ __global__ void k_attn_part(const float* q, const float* kc, const float* vc, co
+     const float l = block_sum(e, sh);
+     const int n = min(kChunkCells, npos - p0);
+     float acc = 0.f;
+-    const float* vp = vc + ((size_t) kvh * ctx + p0) * HD + j;
+-    for (int k = 0; k < n; ++k) acc += sc[k] * vp[(size_t) k * HD];
++    if (KV8) {
++        const uint8_t* vr = reinterpret_cast<const uint8_t*>(vc) + ((size_t) kvh * ctx + p0) * CB8;
++        for (int k = 0; k < n; ++k) acc += sc[k] * kv8_load(vr + (size_t) k * CB8, HD, j);
++    } else {
++        const float* vp = vc + ((size_t) kvh * ctx + p0) * HD + j;
++        for (int k = 0; k < n; ++k) acc += sc[k] * vp[(size_t) k * HD];
++    }
+     const size_t o = (size_t) row * n_chunk + c;
+     pacc[o * HD + j] = acc;
+     if (j == 0) {
+@@ -425,12 +492,25 @@ __global__ void k_merge_cpu(float* parts, const float* cpu, const int32_t* miss,
+     for (int i = threadIdx.x; i < n; i += blockDim.x) parts[(size_t) e * n + i] = cpu[(size_t) e * n + i];
+ }
+ /// The prompt attention's FP16 operands: cells [0, P) of each KV head's K / V (cache rows ctx apart) into compact
+-/// [kvh][P][HD] halves.  grid1(HKV * P * HD).
++/// [kvh][P][HD] halves (KV8: from the int8 cache, V4: its k8v4 V).  grid1(HKV * P * HD).
++template<bool KV8, bool V4>
+ __global__ void k_kv_f16(const float* kc, const float* vc, __half* k16, __half* v16, int ctx, int P, int HD, int HKV) {
+     const int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
+     if (i >= (int64_t) HKV * P * HD) return;
+     const int64_t per = (int64_t) P * HD;
+     const int64_t kvh = i / per, rest = i % per;
++    if (KV8) {
++        const size_t cell = ((size_t) kvh * ctx + (size_t) (rest / HD)) * kv_cell_bytes(HD, true);
++        const int d = (int) (rest % HD);
++        k16[i] = __float2half(kv8_load(reinterpret_cast<const uint8_t*>(kc) + cell, HD, d));
++        if (V4) {   // --kv k8v4: V still rotated (the attention output is rotated back, q36attn::unrotate_gate)
++            const auto& c = reinterpret_cast<const q36attn::q4_cell*>(vc)[(size_t) kvh * ctx + (size_t) (rest / HD)];
++            v16[i] = __float2half(q36attn::v_value(c, d, d >> 5));
++        } else {
++            v16[i] = __float2half(kv8_load(reinterpret_cast<const uint8_t*>(vc) + cell, HD, d));
++        }
++        return;
++    }
+     const size_t src = (size_t) kvh * ctx * HD + rest;
+     k16[i] = __float2half(kc[src]);
+     v16[i] = __float2half(vc[src]);
+@@ -962,6 +1042,16 @@ bool load(const std::string& path, Model& m, std::string& err, bool want_mtp) {
+     m.file = std::make_shared<strata::GgufModel>(strata::GgufModel::open(path));
+     const strata::GgufModel& gm = *m.file;
+     if (!strata::core::geometry_from_gguf(gm.meta(), m.g, m.top_k, err)) return false;
++    if (const char* v = std::getenv("STRATA_Q36_TOPK")) {   // test switch: top-k of the router (quality/speed trade)
++        const int k = std::atoi(v);
++        if (k >= 1 && k <= (int) m.top_k && (k == 2 || k == 4 || k == 6 || k == 8)) {
++            std::fprintf(stderr, "strata-q36: router top-k %lld -> %d (STRATA_Q36_TOPK)\n", (long long) m.top_k, k);
++            m.top_k = k;
++            m.g.n_expert_used = k;
++        } else {
++            std::fprintf(stderr, "strata-q36: STRATA_Q36_TOPK=%s ignored (2, 4, 6 or 8)\n", v);
++        }
++    }
+     if (m.g.family != strata::ModelFamily::Qwen35Moe) {
+         err = "strata-q36 runs Qwen3.6-35B-A3B (qwen35moe) files only";
+         return false;
+@@ -1029,6 +1119,10 @@ bool load(const std::string& path, Model& m, std::string& err, bool want_mtp) {
+     // either way, so the hybrid mode's slot tables - and with them the greedy text - do not depend on --mtp
+     (void) want_mtp;
+     m.has_mtp = g.n_mtp_layers > 0;
++    if (m.has_mtp && std::getenv("STRATA_Q36_NO_MTP_LAYER") != nullptr) {
++        std::fprintf(stderr, "strata-q36: the MTP block is not loaded (STRATA_Q36_NO_MTP_LAYER): no --mtp drafts\n");
++        m.has_mtp = false;
++    }
+     for (int64_t l = 0; l < g.n_layers + (m.has_mtp ? 1 : 0); ++l) {
+         const bool is_mtp = l == g.n_layers;
+         Layer& y = is_mtp ? m.mtp : m.layers[(size_t) l];
+@@ -1072,12 +1166,41 @@ bool load(const std::string& path, Model& m, std::string& err, bool want_mtp) {
+             err = L(l, "ffn_gate_exps / ffn_up_exps differ in type");
+             return false;
+         }
++        bool cpu_mtp = false;
+         if (!K::native_expert_supported((int) tg->type, (int) td->type, g.n_embd, g.n_ff)) {
+-            err = L(l, "experts are ") + tg->type_name() + "/" + td->type_name() + ", which the native expert kernels " +
+-                  "do not take (build with -DSTRATA_Q6K_EXPERTS=ON for Q6_K)";
+-            return false;
++#if defined(STRATA_Q36_CPU_POOL)
++            // The UD-IQ2 packs' MTP block stores Q2_K gate/up and Q3_K down.  The GPU native kernels have no
++            // Q2_K instance, but ggml-cpu does; the MTP drafts can run on the CPU pool while the 40-layer trunk
++            // stays on its normal path.  Only the MTP layer gets this fallback.
++            strata::kernels::cpu::NativeFmt cf;
++            std::string cerr;
++            if (is_mtp && strata::kernels::cpu::native_fmt((int) tg->type, (int) td->type, g.n_embd, g.n_ff, cf, cerr)) {
++                y.L.gu_type = cf.gu_type;
++                y.L.d_type = cf.d_type;
++                y.L.n_embd = cf.n_embd;
++                y.L.n_ff = cf.n_ff;
++                y.L.gu_row = cf.gu_row;
++                y.L.d_row = cf.d_row;
++                y.L.up_off = cf.up_off;
++                y.L.down_off = cf.down_off;
++                y.L.bytes = cf.bytes;
++                y.L.tail_off = cf.tail_off;
++                y.L.had_block = cf.had_block;
++                y.L.gu_nib = false;
++                y.L.d_signs = nullptr;
++                cpu_mtp = true;
++                std::fprintf(stderr, "strata-q36: the MTP block's experts are %s/%s: CPU pool only\n",
++                             tg->type_name(), td->type_name());
++            }
++#endif
++            if (!cpu_mtp) {
++                err = L(l, "experts are ") + tg->type_name() + "/" + td->type_name() + ", which the native expert kernels " +
++                      "do not take (build with -DSTRATA_Q6K_EXPERTS=ON for Q6_K)";
++                return false;
++            }
++        } else {
++            y.L = K::native_expert_layout((int) tg->type, (int) td->type, g.n_embd, g.n_ff);
+         }
+-        y.L = K::native_expert_layout((int) tg->type, (int) td->type, g.n_embd, g.n_ff);
+         const size_t gsz = (size_t) g.n_ff * y.L.gu_row, dsz = (size_t) g.n_embd * y.L.d_row;
+         // a stride in whole blocks of both parts' types (MMQ steps over the experts by blocks), 16-byte aligned
+         const size_t al = lcm_sz(lcm_sz(block_bytes(y.L.gu_type), block_bytes(y.L.d_type)), 16);
+@@ -1147,6 +1270,9 @@ struct Engine {
+     const Model* m = nullptr;
+     cudaStream_t st = nullptr;
+     int ctx = 32768, tmax = 512;
++    bool kv8 = false;   // --kv int8: the K / V cache as q8_0 rows (kv_cell_bytes), else fp32
++    bool kv_v4 = false; // --kv k8v4: kv8's K, V as rotated q4_0 (q36attn::q4_cell); the grouped-query kernel always
++    bool kv_f16 = false;  // --kv fp16; cache pointers/tables hold opaque storage in either format
+     int64_t pos = 0;   // cells holding a processed token
+     // activations [tmax][...]
+     float *x, *h, *y, *qkv, *hc, *z, *alpha, *beta, *gdn_y, *qg, *kx, *vx, *q, *gate, *att, *logits_r, *eparts, *moe_out,
+@@ -1190,6 +1316,14 @@ struct Engine {
+     float *mq_gu = nullptr, *mq_h = nullptr;
+     __half* x16 = nullptr;
+     bool use_graph = true;
++    // #3641's grouped-query decode attention (q36_attn.cuh; --kv fp16 / k8v4 always, else --gqa-attn, for the fp32 and
++    // int8 caches from 8192 cells), and its hybrid expert cache's history window (on with --kv fp16;
++    // STRATA_Q36_CACHE_WINDOW=0/1, a test setting)
++    bool gqa_attn = false;
++    bool cache_window = false;
++    size_t rebalance_cursor = 0;
++    int cache_swaps = 1024;  // the history window: copy at most this many experts per 32 rows
++    int gqa_from = 8192;     // the grouped-query kernel from this many cells (graph mode: a context at least this big)
+     int mtp_d = 0;   // MTP drafts per speculative step (0: none; greedy requests only)
+ 
+     // ---- sessions: the conversation states.  One for a single-request engine; --batch N keeps N, each with its own
+@@ -1284,9 +1418,30 @@ struct Engine {
+         count_rows(n);
+         if (pos % kRebalanceEvery == 0) {
+             CK(cudaStreamSynchronize(st));
+-            rebalance(8);
++            rebalance(cache_window ? cache_swaps : 8);
+         }
+     }
++    void after_prompt() {
++        if (cache_window) {
++            // a long prompt's counts cut to what decode's halving every kRebalanceEvery rows keeps (their order
++            // kept), so that an answer's other routing can take slots within that window
++            const double limit = 2.0 * kRebalanceEvery * m->top_k;
++            for (Hy& H : hy) {
++                double total = 0;
++                for (double v : H.score) total += v;
++                if (total > limit) for (double& v : H.score) v *= limit / total;
++            }
++        }
++        rebalance(hybrid_swaps_after_prompt);
++    }
++
++    /// A cell of one KV head in the cache: fp32, fp16 (--kv f16) or q8_0 (--kv int8) values.
++    size_t kv_cell() const {
++        return kv8 ? kv_cell_bytes((int) m->g.head_dim, true) : (size_t) m->g.head_dim * (kv_f16 ? sizeof(__half) : sizeof(float));
++    }
++    /// A V cell: kv_cell(), or a q4_cell with --kv k8v4.
++    size_t kv_cell_v() const { return kv_v4 ? sizeof(q36attn::q4_cell) : kv_cell(); }
++    float* alloc_kv(size_t cells, size_t cell_bytes) const { return reinterpret_cast<float*>(dalloc_t<uint8_t>(cells * cell_bytes)); }
+ 
+     void alloc_session(Sess& ss) const {
+         const auto& g = m->g;
+@@ -1295,8 +1450,8 @@ struct Engine {
+             if (L.attn) {
+                 ss.conv.push_back(nullptr);
+                 ss.S.push_back(nullptr);
+-                ss.kc.push_back(dalloc((size_t) g.n_head_kv * ctx * g.head_dim));
+-                ss.vc.push_back(dalloc((size_t) g.n_head_kv * ctx * g.head_dim));
++                ss.kc.push_back(alloc_kv((size_t) g.n_head_kv * ctx, kv_cell()));
++                ss.vc.push_back(alloc_kv((size_t) g.n_head_kv * ctx, kv_cell_v()));
+             } else {
+                 ss.conv.push_back(dalloc(C * (g.ssm_d_conv - 1)));
+                 ss.S.push_back(dalloc((size_t) g.ssm_v_heads * g.ssm_state_size * g.ssm_state_size));
+@@ -1307,8 +1462,8 @@ struct Engine {
+         if (m->has_mtp) {   // the MTP block's own K / V (an attention layer at index n_layers)
+             ss.conv.push_back(nullptr);
+             ss.S.push_back(nullptr);
+-            ss.kc.push_back(dalloc((size_t) g.n_head_kv * ctx * g.head_dim));
+-            ss.vc.push_back(dalloc((size_t) g.n_head_kv * ctx * g.head_dim));
++            ss.kc.push_back(alloc_kv((size_t) g.n_head_kv * ctx, kv_cell()));
++            ss.vc.push_back(alloc_kv((size_t) g.n_head_kv * ctx, kv_cell_v()));
+         }
+         ss.hlast = dalloc((size_t) g.n_embd);
+     }
+@@ -1339,6 +1494,18 @@ struct Engine {
+ 
+     void init(const Model& model, int ctx_, int tmax_, int n_sessions = 1, bool vision_ = false) {
+         m = &model;
++        // the release attention unless --gqa-attn (set before init) selects the grouped-query kernel (for the fp32 or
++        // int8 cache); --kv fp16 and k8v4 have no other decode kernel.  The expert cache's history window is on with
++        // --kv fp16 (STRATA_Q36_CACHE_WINDOW=0/1 overrides it: a test setting).
++        if (kv_f16 || kv_v4) gqa_attn = true;   // (k8v4's V has no release-kernel reader)
++        cache_window = kv_f16;
++        if (const char* v = std::getenv("STRATA_Q36_CACHE_WINDOW")) cache_window = std::atoi(v) != 0;
++        // the fp32 cache switches from 8192 cells (as #3641); the int8 kernel (part_q8) with the wider merge is as fast
++        // as the release kernel from 4096 cells on (a Qwen3.6-35B-A3B fine-tune, Q4_K_M, RTX 5080: 184 vs 179 t/s at 4K,
++        // 165 vs 155 at 8K), so for int8 at once (one kernel at every position: a verify window and a decode step agree)
++        gqa_from = kv8 ? 0 : 8192;
++        if (const char* v = std::getenv("STRATA_Q36_GQA_FROM")) gqa_from = std::max(0, std::atoi(v));   // tests: the switch-over cell
++        if (kv_v4) gqa_from = 0;   // (k8v4: the grouped-query kernel at every cell, whatever the test setting says)
+         ctx = ctx_;
+         n_sess = std::max(1, std::min(n_sessions, kVerify));
+         vision = vision_;
+@@ -1368,8 +1535,10 @@ struct Engine {
+         att_s = dalloc(kAttScoreFloats);
+         sk_part = dalloc((size_t) kSplitK * T * (g.n_expert + 1));
+         att_p16 = dalloc_t<__half>(kAttScoreFloats);
+-        k16 = dalloc_t<__half>((size_t) g.n_head_kv * ctx * g.head_dim);
+-        v16 = dalloc_t<__half>((size_t) g.n_head_kv * ctx * g.head_dim);
++        if (!kv_f16) {   // --kv f16: the prompt attention reads the cache itself
++            k16 = dalloc_t<__half>((size_t) g.n_head_kv * ctx * g.head_dim);
++            v16 = dalloc_t<__half>((size_t) g.n_head_kv * ctx * g.head_dim);
++        }
+         q16 = dalloc_t<__half>(T * g.n_head * g.head_dim);
+         use_mmq = MMQ::built() && std::getenv("STRATA_Q36_NO_MMQ") == nullptr;
+         auto mmq_ok = [&](const Layer& L) {
+@@ -1426,7 +1595,9 @@ struct Engine {
+         ami = dalloc_t<int32_t>((size_t) kArgBlocks * kVerify);
+         CK(cudaHostAlloc((void**) &hpin, 64 * sizeof(int32_t), cudaHostAllocDefault));
+         n_chunk = (ctx + kChunkCells - 1) / kChunkCells;
+-        att_rows = (int) (g.n_head * std::min<int64_t>((int64_t) T, 64));   // 64 query tokens per attention batch
++        // 64 query tokens per attention batch; the split-K path only takes batches of <= kGemmT (sized so with
++        // the grouped-query kernel: 0.875 GiB less at 262144 cells)
++        att_rows = (int) (g.n_head * std::min<int64_t>((int64_t) T, gqa_attn ? kGemmT : 64));
+         pacc = dalloc((size_t) att_rows * n_chunk * g.head_dim);
+         pm = dalloc((size_t) att_rows * n_chunk);
+         pl = dalloc((size_t) att_rows * n_chunk);
+@@ -1454,7 +1625,7 @@ struct Engine {
+             // the MTP block, and its recurrent state)
+             size_t n_attn = m->has_mtp ? 1 : 0, n_gdn = 0;
+             for (const Layer& L : m->layers) (L.attn ? n_attn : n_gdn) += 1;
+-            const size_t per = (size_t) (g.n_head_kv * g.head_dim * 2 * 4) * (size_t) ctx * n_attn +
++            const size_t per = (size_t) g.n_head_kv * (kv_cell() + kv_cell_v()) * (size_t) ctx * n_attn +
+                                (size_t) g.ssm_v_heads * g.ssm_state_size * g.ssm_state_size * 4 * n_gdn;
+             size_t fr0 = 0, tot0 = 0;
+             CK(cudaMemGetInfo(&fr0, &tot0));
+@@ -1508,6 +1679,11 @@ struct Engine {
+         CK(cudaMemGetInfo(&fr, &tot));
+         std::fprintf(stderr, "strata-q36: context %d cells, prompt chunk %d%s, %.2f GiB of VRAM free\n", ctx, tmax,
+                      m->has_mtp ? ", MTP block loaded" : "", (double) fr / (1 << 30));
++        if (kv8 || kv_f16)
++            std::fprintf(stderr, "strata-q36: the K / V cache in %s\n", kv_v4 ? "int8 K + rotated q4_0 V" : kv8 ? "int8" : "fp16");
++        if (gqa_attn || cache_window)
++            std::fprintf(stderr, "strata-q36: grouped-query decode attention %s (from %d cells), expert-cache history window %s\n",
++                         gqa_attn ? "on" : "off", kv_f16 ? 0 : gqa_from, cache_window ? "on" : "off");
+     }
+ 
+     /// The recurrent state and the cache to a fresh sequence.
+@@ -1524,6 +1700,21 @@ struct Engine {
+         set_delta(0);
+     }
+ 
++    /// Test-only (STRATA_Q36_FILL_CTX=N): zero the current session's K/V cache and decode from N cells.
++    /// The 128K A/B harness: it measures long-context attention without reading a 128K prompt.  The default
++    /// path never calls it, and zero K/V is a valid (if meaningless) cache.
++    void fill_context(int64_t n) {
++        const auto& g = m->g;
++        CK(cudaStreamSynchronize(st));
++        for (size_t l = 0; l < kc.size(); ++l) {
++            if (kc[l]) CK(cudaMemsetAsync(kc[l], 0, (size_t) g.n_head_kv * (size_t) ctx * kv_cell(), st));
++            if (vc[l]) CK(cudaMemsetAsync(vc[l], 0, (size_t) g.n_head_kv * (size_t) ctx * kv_cell_v(), st));
++        }
++        pos = n;
++        sess[(size_t) cur].pos = n;
++        CK(cudaStreamSynchronize(st));
++    }
++
+     /// y [T][n_out] = W x [T][n_in] on the native MMVQ, 8 columns per launch.
+     void mm(const Mat& w, const float* xin, float* out, int T) {
+         prep(xin, w.n_in, T, q8);
+@@ -1939,7 +2130,14 @@ struct Engine {
+                 rs.kc = d_kc_tab + li * n_sess;
+                 rs.vc = d_vc_tab + li * n_sess;
+             }
+-            k_attn_prep<<<dim3(H + HKV, T), kThreads, 0, st>>>(qg, kx, vx, L.q_norm, L.k_norm, q, gate, rows_mode ? nullptr : kc[li],
++            if (kv_f16)
++                k_attn_prep<__half, false, false><<<dim3(H + HKV, T), kThreads, 0, st>>>(qg, kx, vx, L.q_norm, L.k_norm, q, gate,
++                    reinterpret_cast<__half*>(rows_mode ? nullptr : kc[li]),
++                    reinterpret_cast<__half*>(rows_mode ? nullptr : vc[li]), H, HKV, HD, m->n_rot, dpos, ctx,
++                    m->rope_base, m->eps, d_delta, mtab_now, rs);
++            else
++                (kv_v4 ? k_attn_prep<float, true, true> : kv8 ? k_attn_prep<float, true, false> : k_attn_prep<float, false, false>)
++                    <<<dim3(H + HKV, T), kThreads, 0, st>>>(qg, kx, vx, L.q_norm, L.k_norm, q, gate, rows_mode ? nullptr : kc[li],
+                                                               rows_mode ? nullptr : vc[li], H, HKV, HD, m->n_rot, dpos, ctx,
+                                                               m->rope_base, m->eps, d_delta, mtab_now, rs);
+             if (T > kGemmT) {
+@@ -1951,12 +2149,15 @@ struct Engine {
+                 const int tq = (int) std::max<int64_t>(1, std::min<int64_t>(T, (int64_t) (kAttScoreFloats / ((size_t) H * ldp))));
+                 const int G = H / HKV;
+                 const float one = 1.0f, zero = 0.0f;
+-                k_kv_f16<<<grid1((int64_t) HKV * P * HD), kThreads, 0, st>>>(kc[li], vc[li], k16, v16, ctx, P, HD, HKV);
++                if (!kv_f16)
++                    (kv_v4 ? k_kv_f16<true, true> : kv8 ? k_kv_f16<true, false> : k_kv_f16<false, false>)
++                        <<<grid1((int64_t) HKV * P * HD), kThreads, 0, st>>>(kc[li], vc[li], k16, v16, ctx, P, HD, HKV);
+                 k_to_f16<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(q, q16, (int64_t) T * H * HD);
+                 for (int t0 = 0; t0 < T; t0 += tq) {
+                     const int nt = std::min(tq, T - t0);
+                     for (int kvh = 0; kvh < HKV; ++kvh) {
+-                        const __half* Kh = k16 + (size_t) kvh * P * HD;
++                        const __half* Kh = kv_f16 ? reinterpret_cast<const __half*>(kc[li]) + (size_t) kvh * ctx * HD
++                                                 : k16 + (size_t) kvh * P * HD;
+                         const __half* Qh = q16 + ((size_t) t0 * H + kvh * G) * HD;
+                         float* Sh = att_s + (size_t) kvh * G * nt * ldp;
+                         if (cublasGemmStridedBatchedEx(blas, CUBLAS_OP_T, CUBLAS_OP_N, P, nt, HD, &one, Kh, CUDA_R_16F, HD,
+@@ -1970,7 +2171,8 @@ struct Engine {
+                     k_attn_softmax16<<<dim3(nt, H), kThreads, 0, st>>>(att_s, att_p16, ldp, nt, P, (int) p0 + t0,
+                                                                        1.0f / sqrtf((float) HD));
+                     for (int kvh = 0; kvh < HKV; ++kvh) {
+-                        const __half* Vh = v16 + (size_t) kvh * P * HD;
++                        const __half* Vh = kv_f16 ? reinterpret_cast<const __half*>(vc[li]) + (size_t) kvh * ctx * HD
++                                                 : v16 + (size_t) kvh * P * HD;
+                         const __half* Sh = att_p16 + (size_t) kvh * G * nt * ldp;
+                         float* Oh = att + ((size_t) t0 * H + kvh * G) * HD;
+                         if (cublasGemmStridedBatchedEx(blas, CUBLAS_OP_N, CUBLAS_OP_N, HD, nt, P, &one, Vh, CUDA_R_16F, HD,
+@@ -1982,7 +2184,10 @@ struct Engine {
+                         }
+                     }
+                 }
+-                k_gate_mul<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(att, gate, (int64_t) T * H * HD);
++                if (kv_v4)   // k8v4: the rows mix rotated values; rotated back, then gated
++                    q36attn::unrotate_gate<<<T * H, 32, 0, st>>>(att, gate);
++                else
++                    k_gate_mul<<<grid1((int64_t) T * H * HD), kThreads, 0, st>>>(att, gate, (int64_t) T * H * HD);
+             } else {
+                 // split-K over 256-cell chunks; the chunk grid covers every cell a row can see (graph mode: the whole
+                 // context, past-the-end chunks return at once)
+@@ -1991,10 +2196,43 @@ struct Engine {
+                     const int nt = std::min(rows_per, T - t0);
+                     const int nc = graph_mode ? n_chunk
+                                               : (int) std::min<int64_t>(n_chunk, (p0 + t0 + nt + kChunkCells - 1) / kChunkCells);
+-                    k_attn_part<<<dim3(nc, nt * H), kChunkCells, 0, st>>>(q, rows_mode ? nullptr : kc[li],
+-                                                                         rows_mode ? nullptr : vc[li], dpos, t0, H, HKV, ctx,
+-                                                                         1.0f / sqrtf((float) HD), n_chunk, pacc, pm, pl, rs);
+-                    k_attn_merge<<<nt * H, HD, 0, st>>>(pacc, pm, pl, gate, dpos, t0, H, n_chunk, att, rs);
++                    // #3641's grouped-query kernel: a block per KV head reads each cell once for its query heads (the release
++                    // kernel reads it once per query head); in graph mode its choice holds for the whole context
++                    if (kv_f16)
++                        q36attn::part<<<dim3(nc, nt * HKV), kThreads, 0, st>>>(q,
++                            reinterpret_cast<const __half*>(rows_mode ? nullptr : kc[li]),
++                            reinterpret_cast<const __half*>(rows_mode ? nullptr : vc[li]), dpos, t0, H, HKV, ctx,
++                            1.0f / sqrtf((float) HD), n_chunk, pacc, pm, pl, rs);
++                    // (from gqa_from cells: 8192 for fp32, 0 for int8 and k8v4)
++                    else if (gqa_attn && H / HKV <= 8 && (graph_mode ? ctx : p0 + t0 + nt) >= gqa_from) {
++                        // (q36attn::launch_part_q8x: the cache through shared memory, one pass for all the window's rows of a
++                        // session; STRATA_Q36_ATTN_OLD=1 runs part_q8, the same bits)
++                        if (kv_v4)   // k8v4: the same kernel on q4 V cells (rotated partials)
++                            q36attn::launch_part_q8x(q,
++                                reinterpret_cast<const q36attn::q8_cell*>(rows_mode ? nullptr : kc[li]),
++                                reinterpret_cast<const q36attn::q4_cell*>(rows_mode ? nullptr : vc[li]), dpos, t0, nt, H, HKV, ctx,
++                                1.0f / sqrtf((float) HD), nc, n_chunk, pacc, pm, pl, rs, rows_mode, st);
++                        else if (kv8)   // the int8 cache's own kernel (q36_attn.cuh)
++                            q36attn::launch_part_q8x(q,
++                                reinterpret_cast<const q36attn::q8_cell*>(rows_mode ? nullptr : kc[li]),
++                                reinterpret_cast<const q36attn::q8_cell*>(rows_mode ? nullptr : vc[li]), dpos, t0, nt, H, HKV, ctx,
++                                1.0f / sqrtf((float) HD), nc, n_chunk, pacc, pm, pl, rs, rows_mode, st);
++                        else
++                            q36attn::part<<<dim3(nc, nt * HKV), kThreads, 0, st>>>(q, rows_mode ? nullptr : kc[li],
++                                rows_mode ? nullptr : vc[li], dpos, t0, H, HKV, ctx,
++                                1.0f / sqrtf((float) HD), n_chunk, pacc, pm, pl, rs);
++                    } else
++                        (kv8 ? k_attn_part<true> : k_attn_part<false>)<<<dim3(nc, nt * H), kChunkCells, 0, st>>>(q,
++                                                                             rows_mode ? nullptr : kc[li],
++                                                                             rows_mode ? nullptr : vc[li], dpos, t0, H, HKV, ctx,
++                                                                             1.0f / sqrtf((float) HD), n_chunk, pacc, pm, pl, rs);
++                    if (kv_v4) {   // rotated rows: merged ungated, then rotated back and gated
++                        q36attn::merge<<<dim3(nt * H, HD / 32), kThreads, 0, st>>>(pacc, pm, pl, nullptr, dpos, t0, H, n_chunk, att, rs);
++                        q36attn::unrotate_gate<<<nt * H, 32, 0, st>>>(att + (size_t) t0 * H * HD, gate + (size_t) t0 * H * HD);
++                    } else if (gqa_attn)   // the same merge spread over 8 x the blocks (q36_attn.cuh)
++                        q36attn::merge<<<dim3(nt * H, HD / 32), kThreads, 0, st>>>(pacc, pm, pl, gate, dpos, t0, H, n_chunk, att, rs);
++                    else
++                        k_attn_merge<<<nt * H, HD, 0, st>>>(pacc, pm, pl, gate, dpos, t0, H, n_chunk, att, rs);
+                 }
+             }
+             mm(L.wo, att, y, T);
+@@ -2229,10 +2467,12 @@ struct Engine {
+         CK(cudaMemcpyAsync(h_ids, ids, (size_t) n_ent * 4, cudaMemcpyDeviceToHost, st));
+         CK(cudaMemcpyAsync(h_h, h, (size_t) T * N * 4, cudaMemcpyDeviceToHost, st));
+         CK(cudaEventRecord(ev_route, st));
+-        group_entries(L, hy[li].slot_of_d, T);
+         if (!xq_post) quant(h, N, T, xq);   // the experts' and the shared expert's input
+-        K::native_expert_grouped(L.L, grp_ptr, grp_start, n_groups, ent_dst, ent_tok,
+-                                 std::min<int64_t>(n_ent, g.n_expert), n_ent, xq, escr, eparts, st);
++        if (L.n_slots > 0) {   // no slots: every entry is a CPU miss (and the MTP block's Q2_K/Q3_K has no GPU kernel)
++            group_entries(L, hy[li].slot_of_d, T);
++            K::native_expert_grouped(L.L, grp_ptr, grp_start, n_groups, ent_dst, ent_tok,
++                                     std::min<int64_t>(n_ent, g.n_expert), n_ent, xq, escr, eparts, st);
++        }
+     }
+     /// The CPU half: the entries without a slot on the pool (ggml-cpu's arithmetic for the layer's formats), their
+     /// rows uploaded and merged into the entries' rows.
+@@ -2301,11 +2541,22 @@ struct Engine {
+         if (!m->hybrid || off || warming) return;
+         const int64_t ne = m->g.n_expert;
+         int left = max_swaps;
+-        for (size_t li = 0; li < hy.size() && left > 0; ++li) {
++        // the history window (#3641): the budget's first layer rotates, and the layers past it still halve their counts
++        const size_t start = cache_window ? rebalance_cursor : 0;
++        size_t next = start;
++        for (size_t pass = 0; pass < hy.size(); ++pass) {
++            if (!cache_window && left <= 0) break;
++            const size_t li = (start + pass) % hy.size();
+             Hy& H = hy[li];
+             const Layer& L = layer_at((int) li);
+             const int S = L.n_slots;
+             if (S <= 0 || S >= ne) continue;
++            if (left <= 0) {
++                // (the budget is spent: the counts still halve)
++                for (double& v : H.score) v *= 0.5;
++                continue;
++            }
++            const int before = left;
+             std::vector<int> order((size_t) ne);
+             for (int x = 0; x < ne; ++x) order[(size_t) x] = x;
+             std::sort(order.begin(), order.end(), [&](int a, int b) { return H.score[(size_t) a] > H.score[(size_t) b]; });
+@@ -2341,7 +2592,9 @@ struct Engine {
+             if (changed)
+                 CK(cudaMemcpyAsync(H.slot_of_d, H.slot_of.data(), (size_t) ne * 4, cudaMemcpyHostToDevice, st));
+             for (double& v : H.score) v *= 0.5;
++            if (cache_window && left < before) next = (li + 1) % hy.size();
+         }
++        if (cache_window) rebalance_cursor = next;
+         CK(cudaStreamSynchronize(st));   // slot_of's host copy is pageable: the upload is done before it changes
+     }
+ 
+@@ -2484,11 +2737,11 @@ struct Engine {
+             mtab_now = nullptr;
+             map_on = false;
+             if (!on_chunk(i + T)) {
+-                if (m->hybrid) rebalance(hybrid_swaps_after_prompt);
++                if (m->hybrid) after_prompt();
+                 return i + T;
+             }
+         }
+-        if (m->hybrid) rebalance(hybrid_swaps_after_prompt);
++        if (m->hybrid) after_prompt();
+         return n;
+     }
+ 
+@@ -2553,7 +2806,7 @@ struct Engine {
+         rows_G_last = G;
+         if (m->hybrid) {
+             count_rows(T);
+-            if (++win_count % kRebalanceEvery == 0) rebalance(8);
++            if (++win_count % kRebalanceEvery == 0) rebalance(cache_window ? cache_swaps : 8);
+         }
+     }
+     /// One window for the next token of each of the rows' sessions (no proposals): the greedy picks in rows_pick.
+@@ -2656,7 +2909,7 @@ struct Engine {
+         const Sess& a = sess[(size_t) src];
+         Sess& b = sess[(size_t) dst];
+         const size_t C = (size_t) g.ssm_conv_channels;
+-        const size_t row = (size_t) ctx * g.head_dim * 4;
++        const size_t cb = kv_cell(), row = (size_t) ctx * cb, cbv = kv_cell_v(), rowv = (size_t) ctx * cbv;
+         for (size_t l = 0; l < a.conv.size(); ++l) {
+             if (a.conv[l]) {
+                 CK(cudaMemcpyAsync(b.conv[l], a.conv[l], C * (g.ssm_d_conv - 1) * 4, cudaMemcpyDeviceToDevice, st));
+@@ -2664,9 +2917,9 @@ struct Engine {
+                                    cudaMemcpyDeviceToDevice, st));
+             }
+             if (a.kc[l] && a.pos > 0) {
+-                CK(cudaMemcpy2DAsync(b.kc[l], row, a.kc[l], row, (size_t) a.pos * g.head_dim * 4, (size_t) g.n_head_kv,
++                CK(cudaMemcpy2DAsync(b.kc[l], row, a.kc[l], row, (size_t) a.pos * cb, (size_t) g.n_head_kv,
+                                      cudaMemcpyDeviceToDevice, st));
+-                CK(cudaMemcpy2DAsync(b.vc[l], row, a.vc[l], row, (size_t) a.pos * g.head_dim * 4, (size_t) g.n_head_kv,
++                CK(cudaMemcpy2DAsync(b.vc[l], rowv, a.vc[l], rowv, (size_t) a.pos * cbv, (size_t) g.n_head_kv,
+                                      cudaMemcpyDeviceToDevice, st));
+             }
+         }
+@@ -2921,13 +3174,56 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
+             return false;
+         }
+     }
+-    // host memory: every expert, pinned where the driver allows it (the prompt's stream and the slot copies)
++    // host memory: every expert, pinned where the driver allows it (the prompt's stream and the slot copies).
++    // STRATA_Q36_EXPERTS_FILE maps the same blobs from a file instead: the kernel can then give the cold experts'
++    // pages back under memory pressure (the low-RAM tier), and a second run skips the copy from the GGUF.
+     size_t host = 0;
+     for (Layer* L : all)
+         if (!mtp_only || L == &m.mtp) host += L->stride * (size_t) ne + kMmqTail;
+     uint8_t* arena = nullptr;
+-    bool pinned = cudaHostAlloc((void**) &arena, host, cudaHostAllocDefault) == cudaSuccess;
+-    if (!pinned) {
++    bool mapped_experts = false, build_experts = false;
++#ifndef _WIN32
++    int experts_fd = -1;
++    const char* experts_file = std::getenv("STRATA_Q36_EXPERTS_FILE");
++    if (experts_file != nullptr && experts_file[0] != '\0') {
++        experts_fd = ::open(experts_file, O_RDWR | O_CREAT, 0644);
++        if (experts_fd >= 0) {
++            struct stat st {};
++            build_experts = ::fstat(experts_fd, &st) != 0 || (uint64_t) st.st_size != (uint64_t) host ||
++                            std::getenv("STRATA_Q36_EXPERTS_REBUILD") != nullptr;
++            if (build_experts && ::ftruncate(experts_fd, (off_t) host) != 0) {
++                std::fprintf(stderr, "strata-q36: cannot size the experts file %s: %s\n", experts_file,
++                             std::strerror(errno));
++                ::close(experts_fd);
++                experts_fd = -1;
++            } else {
++                void* p = ::mmap(nullptr, host, PROT_READ, MAP_SHARED, experts_fd, 0);
++                if (p == MAP_FAILED) {
++                    std::fprintf(stderr, "strata-q36: cannot map the experts file %s: %s\n", experts_file,
++                                 std::strerror(errno));
++                    ::close(experts_fd);
++                    experts_fd = -1;
++                } else {
++                    arena = (uint8_t*) p;
++                    mapped_experts = true;
++                    (void) ::madvise(p, host, MADV_RANDOM);
++                    (void) ::posix_fadvise(experts_fd, 0, 0, POSIX_FADV_RANDOM);
++                    std::fprintf(stderr, "strata-q36: experts mapped from %s (%.2f GiB%s)\n", experts_file,
++                                 (double) host / (1 << 30), build_experts ? ", building it from the GGUF" : "");
++                }
++            }
++        } else {
++            std::fprintf(stderr, "strata-q36: cannot open the experts file %s: %s (falling back to RAM)\n",
++                         experts_file, std::strerror(errno));
++        }
++    }
++#endif
++    const bool pageable = std::getenv("STRATA_Q36_PAGEABLE") != nullptr;
++    bool pinned = !mapped_experts && !pageable &&
++                  cudaHostAlloc((void**) &arena, host, cudaHostAllocDefault) == cudaSuccess;
++    if (!mapped_experts && pageable)
++        std::fprintf(stderr, "strata-q36: the experts' host arena is pageable (STRATA_Q36_PAGEABLE)\n");
++    if (!mapped_experts && !pinned) {
+         (void) cudaGetLastError();
+         arena = (uint8_t*) std::malloc(host);
+         if (!arena) {
+@@ -2950,12 +3246,39 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
+             L.n_slots = (int) ne;
+             continue;
+         }
+-        L.hblobs = arena + off;
++        const size_t base = off;
++        L.hblobs = arena + base;
+         off += L.stride * (size_t) ne + kMmqTail;
+-        std::memset(L.hblobs, 0, L.stride * (size_t) ne + kMmqTail);
+-        for (int64_t e = 0; e < ne; ++e) expert_blob(L, e, L.hblobs + (size_t) e * L.stride);
++#ifndef _WIN32
++        if (build_experts) {
++            std::vector<uint8_t> blob((size_t) L.stride, 0);
++            for (int64_t e = 0; e < ne; ++e) {
++                expert_blob(L, e, blob.data());
++                const ssize_t w = ::pwrite(experts_fd, blob.data(), (size_t) L.stride,
++                                           (off_t) (base + (size_t) e * L.stride));
++                if (w != (ssize_t) L.stride) {
++                    err = "writing the experts file failed: " + std::string(std::strerror(errno));
++                    return false;
++                }
++            }
++        } else if (!mapped_experts) {
++#else
++        if (!mapped_experts) {
++#endif
++            std::memset(L.hblobs, 0, L.stride * (size_t) ne + kMmqTail);
++            for (int64_t e = 0; e < ne; ++e) expert_blob(L, e, L.hblobs + (size_t) e * L.stride);
++        }
+         L.n_slots = S;
+         if (S > 0) {
++#ifndef _WIN32
++            // The slots are copied from the pageable sidecar.  A per-expert cudaMemcpy on cold pages faults every
++            // 4 KiB page one at a time (the 1 GiB slot placement stalled); ask for readahead and touch one byte a
++            // page first, so the copy is a sequential read from the file cache.
++            (void) ::madvise(L.hblobs, (size_t) S * L.stride, MADV_WILLNEED);
++            volatile uint8_t sink = 0;
++            for (size_t off = 0; off < (size_t) S * L.stride; off += 4096) sink ^= L.hblobs[off];
++            (void) sink;
++#endif
+             CK(cudaMalloc(&L.blobs, L.stride * (size_t) S + kMmqTail));
+             CK(cudaMemset(L.blobs, 0, L.stride * (size_t) S + kMmqTail));
+             CK(cudaMemcpy(L.blobs, L.hblobs, L.stride * (size_t) S, cudaMemcpyHostToDevice));
+@@ -2976,6 +3299,18 @@ bool place_experts(Model& m, Engine& E, double vram_gib, int threads, int hybrid
+             return false;
+         }
+     }
++#ifndef _WIN32
++    if (experts_fd >= 0) {
++        if (build_experts) {
++            if (::fsync(experts_fd) != 0)
++                std::fprintf(stderr, "strata-q36: the experts file's fsync failed: %s\n", std::strerror(errno));
++            else
++                std::fprintf(stderr, "strata-q36: experts file written (%.2f GiB); the next run maps it without the copy\n",
++                             (double) host / (1 << 30));
++        }
++        ::close(experts_fd);
++    }
++#endif
+     const size_t T = (size_t) E.tmax, N = (size_t) g.n_embd, Kp = (size_t) m.top_k;
+     CK(cudaHostAlloc((void**) &E.h_h, T * N * 4, cudaHostAllocDefault));
+     CK(cudaHostAlloc((void**) &E.cpu_out, T * Kp * N * 4, cudaHostAllocDefault));
+@@ -3732,6 +4067,9 @@ int strata::qwen35::run(int argc, char** argv) {
+     bool warm = true;
+     int expert_slots = 0, batch = 0, draft_vocab = -1;
+     bool serve_mode = false, graph = true, vision = false, batch_mtp = false;
++    // the opt-ins of this engine path (docs/QWEN36.md): off, they leave the default path as it was
++    std::string kv = "fp32", tokens_file;
++    bool gqa_attn = false, attn_mma = false;
+     for (int i = 1; i < argc; ++i) {
+         const std::string a = argv[i];
+         auto next = [&]() -> std::string {
+@@ -3749,6 +4087,7 @@ int strata::qwen35::run(int argc, char** argv) {
+         else if (a == "--max-context" || a == "--ctx") ctx = std::atoi(next().c_str());
+         else if (a == "--chunk" || a == "--prefill") { const std::string v = next(); chunk = v == "auto" ? 0 : std::atoi(v.c_str()); }
+         else if (a == "--tokens") tokens = next();
++        else if (a == "--tokens-file") tokens_file = next();   // strata's name: --tokens from a file (a long prompt)
+         else if (a == "--n") n_gen = std::atoi(next().c_str());
+         else if (a == "--force") force = next();
+         else if (a == "--emb") emb_file = next();   // --tokens with pictures: a strata-vision file (the ids carry <|image_pad|> runs)
+@@ -3772,6 +4111,9 @@ int strata::qwen35::run(int argc, char** argv) {
+         else if (a == "--cpu-threads") cpu_threads = std::atoi(next().c_str());
+         else if (a == "--expert-slots") expert_slots = std::atoi(next().c_str());
+         else if (a == "--hybrid-rows") hybrid_rows = std::atoi(next().c_str());
++        else if (a == "--kv") kv = next();   // strata's names (checked below): fp16, int8, k8v4; fp32 this path's default
++        else if (a == "--gqa-attn") gqa_attn = true;               // the grouped-query decode attention (fp32 / int8 cache)
++        else if (a == "--attn-mma") attn_mma = true;               // with --kv int8: its tensor-core kernel (sm_80+, not bit-identical)
+         else if (serve_mode && a.rfind("--", 0) == 0) {
+             // serve passes the config's args plus a few of its own: one this engine does not have is said and skipped
+             // (with its value), not fatal
+@@ -3782,12 +4124,26 @@ int strata::qwen35::run(int argc, char** argv) {
+         } else {
+             std::fprintf(stderr,
+                          "usage: strata-q36 --model GGUF [--max-context 32768] [--chunk 512] [--no-graph]\n"
+-                         "       (--serve | --tokens IDS [--n 64] [--force IDS] [--dump-full-logits F] | --bench-pp N "
+-                         "--bench-tg N)\n");
++                         "       (--serve | --tokens IDS | --tokens-file F [--n 64] [--force IDS] [--dump-full-logits F] | "
++                         "--bench-pp N --bench-tg N)\n"
++                         "       opt-ins (docs/QWEN36.md): [--kv fp32|fp16|int8|k8v4] [--gqa-attn] [--attn-mma]\n");
+             return 2;
+         }
+     }
+     if (model.empty()) { std::fprintf(stderr, "strata-q36: --model is required\n"); return 2; }
++    if (kv != "fp32" && kv != "fp16" && kv != "int8" && kv != "k8v4") {
++        // the main path's q4_0 (or any other name) is not a cache of this path: in serve mode said and skipped (the
++        // fp32 cache), as an option this engine does not have; elsewhere refused
++        if (!serve_mode) { std::fprintf(stderr, "strata-q36: --kv takes fp32, fp16, int8 or k8v4 on this engine path\n"); return 2; }
++        std::fprintf(stderr, "strata-q36: ignoring --kv %s (this engine path has fp32, fp16, int8 and k8v4): fp32\n", kv.c_str());
++        kv = "fp32";
++    }
++    const bool kv_v4 = kv == "k8v4", kv8 = kv == "int8" || kv_v4, kv_f16 = kv == "fp16";
++    if (!tokens_file.empty()) {
++        std::ifstream in(tokens_file);
++        if (!in) { std::fprintf(stderr, "strata-q36: --tokens-file: cannot read %s\n", tokens_file.c_str()); return 2; }
++        tokens.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
++    }
+ #if !defined(_WIN32)
+     setenv("CUDA_MODULE_LOADING", "EAGER", 0);   // every kernel loaded with the context, not in the first prompt
+     setenv("STRATA_Q8_PACKED", "1", 0);   // the packed Q8_0 decode copy unless STRATA_Q8_PACKED is set otherwise
+@@ -3809,6 +4165,30 @@ int strata::qwen35::run(int argc, char** argv) {
+     }
+     Engine E;
+     E.use_graph = graph;
++    E.kv8 = kv8;
++    E.kv_f16 = kv_f16;
++    E.kv_v4 = kv_v4;
++    if ((kv_f16 || kv_v4) && m.g.n_head / m.g.n_head_kv > 8) {
++        std::fprintf(stderr, "strata-q36: --kv fp16 / k8v4 support at most 8 query heads per KV head\n"); return 2;
++    }
++    E.gqa_attn = gqa_attn;
++    if (attn_mma) q36attn::mma_enabled() = true;
++    if (q36attn::mma_enabled()) {   // --attn-mma / STRATA_Q36_ATTN_MMA: the tensor-core kernel is for the int8 cache with --gqa-attn, sm_80+
++        int major = 8;
++#ifndef __HIPCC__
++        int dev = 0;
++        if (cudaGetDevice(&dev) != cudaSuccess || cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev) != cudaSuccess) major = 8;
++#else
++        major = 0;   // HIP not built: the kernel is compiled out
++#endif
++        if (!(kv8 && gqa_attn)) {
++            std::fprintf(stderr, "strata-q36: --attn-mma needs --gqa-attn and --kv int8: ignored\n");
++            q36attn::mma_enabled() = false;
++        } else if (major < 8) {
++            std::fprintf(stderr, "strata-q36: --attn-mma needs compute capability 8.0 or newer (this card is sm_%d): ignored\n", major);
++            q36attn::mma_enabled() = false;
++        }
++    }
+     if (chunk == 0) {
+         // auto: the largest chunk (4096 .. 1024) that fits beside every expert in VRAM; 2048 when they will not all fit (a prompt chunk streams every layer's
+         // experts over PCIe once, so a bigger chunk pays that once for more tokens)
+@@ -3834,7 +4214,9 @@ int strata::qwen35::run(int argc, char** argv) {
+             // (measured on a 32 GB R9700 at 8192 cells, 512 chunk: 1.77 GiB of buffers + K / V; the free room after init must still hold
+             // every expert and the 0.77 GiB reserve, or place_experts gives the packed decode copies back - slower decode - or goes hybrid)
+             const int ns = std::max(1, batch);
+-            const double kv_one = 45056.0, kv_shared = 5120.0;   // per cell: a session's K / V, and the fp16 copies the prompt attention keeps
++            // per cell: a session's K / V, and the fp16 copies the prompt attention keeps (none with --kv fp16)
++            // (k8v4: 11 attention layers x 2 heads x (288 + 144) bytes)
++            const double kv_one = kv_v4 ? 9504.0 : kv8 ? 12672.0 : kv_f16 ? 22528.0 : 45056.0, kv_shared = kv_f16 ? 0.0 : 5120.0;
+             const double sess_extra = std::max(0.0, (double) ctx * (kv_one * ns + kv_shared) - 8192.0 * (kv_one + kv_shared));
+             const int cap = ns > 1 ? 1024 : 4096;
+             for (int c : {4096, 2048, 1024})
+@@ -3885,8 +4267,25 @@ int strata::qwen35::run(int argc, char** argv) {
+         std::vector<int32_t> toks((size_t) std::max(bench_pp, 1));
+         std::mt19937 rng(1234);
+         for (auto& t : toks) t = (int32_t) (rng() % 200000u);
++        const char* fill_env = std::getenv("STRATA_Q36_FILL_CTX");
++        const int64_t fill = fill_env ? std::strtoll(fill_env, nullptr, 10) : 0;
+         for (int rep = 0; rep < 3; ++rep) {
+             E.reset();
++            if (fill > 0) {   // test-only: long-context decode without a long prompt read
++                const int64_t at = std::min<int64_t>(fill, (int64_t) ctx - bench_tg - 1);
++                E.fill_context(at);
++                const auto t1 = Clock::now();
++                int32_t one = 0;
++                for (int i = 0; i < bench_tg; ++i) {
++                    E.process(&one, 1, [](int64_t) {});
++                    one = E.greedy();
++                }
++                const double tg_ms = ms_since(t1);
++                std::printf("bench %d: fill %lld cells, tg%d %.1f tok/s\n", rep, (long long) at, bench_tg,
++                            bench_tg > 0 ? (double) bench_tg / (tg_ms / 1000.0) : 0.0);
++                std::fflush(stdout);
++                continue;
++            }
+             const auto t0 = Clock::now();
+             E.process(toks.data(), (int64_t) toks.size(), [](int64_t) {});
+             CK(cudaStreamSynchronize(E.st));
+@@ -3909,6 +4308,18 @@ int strata::qwen35::run(int argc, char** argv) {
+     const std::vector<int32_t> prompt = parse_ids(tokens.c_str()), forced = parse_ids(force.c_str());
+     if (prompt.empty()) { std::fprintf(stderr, "strata-q36: --tokens, --serve or --bench-pp is required\n"); return 2; }
+     if (!forced.empty()) n_gen = (int) forced.size() + 1;
++    if (!tokens_file.empty()) {   // (a file has no argument's length limit: the cache's and the vocabulary's checked)
++        for (const int32_t t : prompt)
++            if (t < 0 || t >= (int32_t) m.g.n_vocab) {
++                std::fprintf(stderr, "strata-q36: --tokens-file: id %d is outside the vocabulary (%lld)\n", t, (long long) m.g.n_vocab);
++                return 2;
++            }
++        if ((int64_t) prompt.size() + n_gen + E.mtp_d > (int64_t) E.ctx) {   // (a speculative step's window past the end)
++            std::fprintf(stderr, "strata-q36: --tokens-file: %zu tokens and %d to generate do not fit --max-context %d\n",
++                         prompt.size(), n_gen, E.ctx);
++            return 2;
++        }
++    }
+     FILE* ff = dump_full.empty() ? nullptr : std::fopen(dump_full.c_str(), "wb");
+     std::vector<float> lg;
+     std::vector<int32_t> gen;

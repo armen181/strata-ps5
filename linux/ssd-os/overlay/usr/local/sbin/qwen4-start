@@ -1,0 +1,34 @@
+#!/bin/bash
+# Started by qwen4.service as user ps5: starts the Qwen4 server with q4serve.sh (which backgrounds it with nohup
+# and waits up to 180 s for /health) and tells systemd whether it is up.
+set -u
+Q4=/data/build/q4
+PIDF=$Q4/server/server.pid
+CFG=${QWEN4_CONFIG:-$Q4/ps5/q4-default.json}
+
+# The GPU must be there before the engine starts (amdgpu loads during boot; usually long done by now).
+for i in $(seq 1 60); do
+  [ -e /dev/kfd ] && [ -e /dev/dri/renderD128 ] && break
+  [ "$i" = 1 ] && echo "waiting for /dev/kfd and /dev/dri/renderD128 ..."
+  sleep 1
+done
+
+# A server.pid left by an earlier boot (or by the other system on the shared /data) names a process that is gone or is something
+# else now: remove it, or q4serve.sh would say "already running" and start nothing.
+if [ -f "$PIDF" ]; then
+  pid=$(cat "$PIDF" 2>/dev/null)
+  if ! { [ -n "$pid" ] && tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q 'serve\.server'; }; then
+    echo "removing stale $PIDF (pid '$pid' is not a running server)"
+    rm -f "$PIDF"
+  fi
+fi
+
+/data/build/q4/ps5/q4serve.sh start "$CFG" --lan-open
+rc=$?
+pid=$(cat "$PIDF" 2>/dev/null)
+if [ "$rc" -ne 0 ] && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+  # q4serve.sh stops waiting after 180 s; a cold first start can take longer. The server is still loading: keep it.
+  echo "q4serve.sh stopped waiting (exit $rc), but the server (pid $pid) is still running: leaving it up"
+  exit 0
+fi
+exit "$rc"

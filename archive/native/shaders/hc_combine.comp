@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: MIT
+// HC boundary 5: gated stream combine.
+// mixed[token][d] = sum_stream normalized[token][stream][d] * sigmoid(gates[token][stream][d]) / streams
+// One invocation per (token,d); the stream count is the push-constant row count.
+// binding0: normalized [token][stream=rows][hidden=width]
+// binding1: gates [token][stream=rows][hidden=width]
+// binding2: mixed [token][hidden=width]
+// binding3: reserved
+#version 450
+layout(local_size_x = 64) in;
+layout(set=0,binding=0,std430) readonly buffer Input { float x[]; };
+layout(set=0,binding=1,std430) readonly buffer Gates { float gate[]; };
+layout(set=0,binding=2,std430) writeonly buffer Output { float y[]; };
+layout(set=0,binding=3,std430) readonly buffer Reserved { uint unused[]; };
+layout(push_constant,std430) uniform Params {
+    uint width, rows, tokens, type, row_bytes, byte_offset, mode, experts;
+    uint out_rows, out_row_offset;
+    float epsilon;
+} p;
+
+void main() {
+    const uint index = gl_GlobalInvocationID.x;
+    if (index >= p.tokens * p.width) return;
+    const uint token = index / p.width;
+    const uint column = index % p.width;
+    float sum = 0.0;
+    for (uint stream = 0u; stream < p.rows; ++stream) {
+        const uint i = (token * p.rows + stream) * p.width + column;
+        sum += x[i] / (1.0 + exp(-gate[i]));
+    }
+    y[index] = sum / float(p.rows);
+}

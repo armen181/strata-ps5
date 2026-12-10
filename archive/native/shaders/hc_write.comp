@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: MIT
+// HC boundary (write): gated residual add.
+// out[token][stream][d] = residual[token][stream][d]
+//                       + block[token][d] * 2*sigmoid(injection[token][stream] / streams)
+// One workgroup per (token,stream); the block row is shared by every stream.
+// binding0: residual [token][stream=rows][hidden=width]
+// binding1: block output [token][hidden=width]
+// binding2: output, same layout as binding0
+// binding3: injection [token][stream=rows]
+#version 450
+layout(local_size_x = 64) in;
+layout(set=0,binding=0,std430) readonly buffer Input { float x[]; };
+layout(set=0,binding=1,std430) readonly buffer Block { float block[]; };
+layout(set=0,binding=2,std430) writeonly buffer Output { float y[]; };
+layout(set=0,binding=3,std430) readonly buffer Injection { float injection[]; };
+layout(push_constant,std430) uniform Params {
+    uint width, rows, tokens, type, row_bytes, byte_offset, mode, experts;
+    uint out_rows, out_row_offset;
+    float epsilon;
+} p;
+
+void main() {
+    const uint token = gl_WorkGroupID.x;
+    const uint stream = gl_WorkGroupID.y;
+    const uint lane = gl_LocalInvocationID.x;
+    if (token >= p.tokens || stream >= p.rows) return;
+    const uint dim = p.width;
+    const uint base = (token * p.rows + stream) * dim;
+    const float weight = 2.0 / (1.0 + exp(-injection[token * p.rows + stream] / float(p.rows)));
+    for (uint d = lane; d < dim; d += 64u) y[base + d] = x[base + d] + block[token * dim + d] * weight;
+}

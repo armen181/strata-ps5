@@ -1,0 +1,41 @@
+{
+  "schema": "strata-native-engine-build-v1",
+  "title_id": "PPSA99584",
+  "kit": {
+    "commit": "bbe19054ee2e7ec069254775273aeb8846c4bd3e",
+    "tarball_sha256": "786fed8e48b18fc6325fc20a14c7b14fe8c437163390068887299f8df1ae0932",
+    "path": "<repo>/native/.cache/engine-build-test/kit"
+  },
+  "ps5_vulkan": {
+    "revision": "f410e67a0241b3e8edcdbcd2a9b285dfc4a412ed",
+    "radv_sha256": "f0010e15662509c5735968e543fbe70a66a52af2eb70cb584031a39c9f1b4f27"
+  },
+  "payload_sdk": {
+    "path": "<repo>/native/build-deps/title-src/PS5_Vulkan/.deps/native/ps5-payload-sdk"
+  },
+  "ps5_opengl": {
+    "path": "<repo>/native/build-deps/ps5-opengl-sdk-1.0.0/sdk",
+    "manifest_sha256": "f4b91f672be037fbac3f82494f1225deaf4c227a03f37ac3ffa56abb213b943f"
+  },
+  "engine_libs": {
+    "vulkan": "e9e550bd57b9c5ba5a9a58ea2156e2488f375536751ef62886a8de626827563d",
+    "storage": "b3c099de54275ae69f81a4303a13a0ea2b9976e2879259fd8215d8b954165ac4"
+  },
+  "sources": {
+    "app/strata/app_heap.c": "ec88b54e128c8156ac91dc98f46f35efdeeaaefea95760405d783689ba064d39",
+    "app/strata/engine_shims.c": "9ba39946b6a791699de54ac27faf61176c300430e02839e3aad20b5ec4377fb1",
+    "app/strata/engine_thread.cpp": "c03cd42d6415722db7c4e740fea0a327eb6c363239c653f3926ebf456eec04fa",
+    "app/strata/runtime_chk.c": "4b09d98c5d356fd2e931f9f8b541eaab67a20b37ef13a3348c7563fd5d9e7491",
+    "app/strata/strata.cpp": "0154d90b15d9e3f0f8d5beb3af0d60df8e18e0eacb80ff3481652cd20c981fdb",
+    "app/strata/strata_live.cpp": "5f7be5abf95a54562c6c73c3bbc4f92c3be9549bdd8ad56a7142a278cfd5e6b5"
+  },
+  "eboot": {
+    "path": "<repo>/native/.cache/engine-build-test/kit/dist/PPSA99584/eboot.bin",
+    "sha256": "3d25c26016d2e41028cbde95d10c803dea8b903e81b65ae354f4d73bdafe42e4",
+    "bytes": 50443077
+  },
+  "compiler": {
+    "host": "clang version 22.1.8",
+    "target": "clang version 22.1.8"
+  }
+}

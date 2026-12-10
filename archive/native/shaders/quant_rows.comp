@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: MIT
+#version 450
+layout(local_size_x = 64) in;
+layout(set=0,binding=0,std430) readonly buffer Weights { uint w[]; };
+layout(set=0,binding=1,std430) readonly buffer Input { float x[]; };
+layout(set=0,binding=2,std430) writeonly buffer Output { float y[]; };
+layout(set=0,binding=3,std430) readonly buffer Grid { uvec2 grid[]; };
+layout(push_constant,std430) uniform Params {
+    uint width, rows, tokens, type, row_bytes, byte_offset, mode, experts;
+    uint out_rows, out_row_offset;
+    float epsilon;
+} p;
+shared float sums[64];
+
+uint byte_at(uint at) { return (w[at >> 2] >> (8 * (at & 3))) & 255; }
+uint half_bits(uint at) { return byte_at(at) | (byte_at(at + 1) << 8); }
+float half_at(uint at) { return unpackHalf2x16(half_bits(at)).x; }
+uint word_at(uint at) { return byte_at(at) | (byte_at(at+1)<<8) | (byte_at(at+2)<<16) | (byte_at(at+3)<<24); }
+uint grid_byte(uint index, uint k) {
+    uvec2 code = grid[index];
+    return ((k < 4 ? code.x : code.y) >> (8 * (k & 3))) & 255;
+}
+float weight(uint row_base, uint col) {
+    // Grid entries: IQ2_XS [0,512), IQ2_XXS [512,768), IQ2_S
+    // [768,1792), IQ1_M signed-byte grid [1792,3840), IQ3_S
+    // 32-bit grid words packed into [3840,4096).
+    if (p.type == 21) {
+        uint at=row_base+(col/256)*110, j=col&255;
+        uint code=byte_at(at+2+j/4) | (((byte_at(at+66+j/32)>>((j/4)&7))&1)<<8);
+        uvec2 pair=grid[3840+code/2];
+        uint word=(code&1)!=0 ? pair.y : pair.x;
+        uint magnitude=(word>>(8*(j&3)))&255;
+        uint scale=(byte_at(at+106+j/64)>>(4*((j/32)&1)))&15;
+        return half_at(at)*float(2*scale+1)*float(magnitude)*(((byte_at(at+74+j/8)>>(j&7))&1)!=0 ? -1.0 : 1.0);
+    }
+    if (p.type == 23) {
+        const int values[16]=int[16](-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113);
+        uint at=row_base+(col/256)*136, j=col&255, group=j/32;
+        int scale=int(((byte_at(at+4+group/2)>>(4*(group&1)))&15) | (((half_bits(at+2)>>(2*group))&3)<<4))-32;
+        uint code=(byte_at(at+8+16*group+(j&15))>>(4*((j/16)&1)))&15;
+        return half_at(at)*float(scale)*float(values[code]);
+    }
+    if (p.type == 14) {
+        uint at=row_base+(col/256)*210, j=col&255, chunk=j/128, lane=j&31, quarter=(j/32)&3;
+        uint low=(byte_at(at+64*chunk+lane+32*(quarter&1))>>(4*(quarter/2)))&15;
+        uint high=(byte_at(at+128+32*chunk+lane)>>(2*quarter))&3;
+        int scale=int(byte_at(at+192+8*chunk+2*quarter+lane/16));
+        if (scale>=128) scale-=256;
+        return half_at(at+208)*float(scale)*float(int(low|(high<<4))-32);
+    }
+    if (p.type == 8) {
+        uint at=row_base+(col/32)*34;
+        int code=int(byte_at(at+2+(col&31)));if (code>=128) code-=256;
+        return half_at(at)*float(code);
+    }
+    if (p.type == 16) {
+        uint at = row_base + (col/256)*66, j = col & 255;
+        uint q = at+2+(j/32)*8, packed = word_at(q+4);
+        uint signs = (packed >> (7*((j/8)&3))) & 127;
+        signs |= (bitCount(signs)&1)<<7;
+        float magnitude = float(grid_byte(512+byte_at(q+((j/8)&3)),j&7));
+        return half_at(at)*0.125*float(2*(packed>>28)+1)*magnitude*(((signs>>(j&7))&1)!=0 ? -1.0 : 1.0);
+    }
+    if (p.type == 22) {
+        uint at = row_base+(col/256)*82, j = col&255;
+        uint code = byte_at(at+2+j/8) | (((byte_at(at+66+j/32)>>(2*((j/8)&3)))&3)<<8);
+        uint scale = (byte_at(at+74+j/32)>>(4*((j/16)&1)))&15;
+        float magnitude = float(grid_byte(768+code,j&7));
+        return half_at(at)*0.125*float(2*scale+1)*magnitude*(((byte_at(at+34+j/8)>>(j&7))&1)!=0 ? -1.0 : 1.0);
+    }
+    if (p.type == 29) {
+        uint at = row_base+(col/256)*56, j = col&255;
+        uint d = (half_bits(at+48)>>12) | ((half_bits(at+50)>>8)&0xf0) |
+                 ((half_bits(at+52)>>4)&0xf00) | (half_bits(at+54)&0xf000);
+        uint group = j/8, qh = (byte_at(at+32+group/2)>>(4*(group&1)))&15;
+        uint code = byte_at(at+group) | ((qh&7)<<8);
+        int raw = int(grid_byte(1792+code,j&7));
+        if (raw >= 128) raw -= 256;
+        uint sub = j/16, scale = (half_bits(at+48+2*(sub/4))>>(3*(sub&3)))&7;
+        return unpackHalf2x16(d).x * float(2*scale+1) * (float(raw)+((qh&8)!=0 ? -0.125 : 0.125));
+    }
+    if (p.type == 42) {
+        uint at = row_base+(col/64)*18, j = col&63;
+        int code = int((byte_at(at+2+j/4)>>(2*(j&3)))&3)-1;
+        return half_at(at)*float(code);
+    }
+    if (p.type == 17) { // GGUF IQ2_XS, 256 values / 74 bytes.
+        uint at = row_base + (col / 256) * 74;
+        uint j = col & 255;
+        uint packed = half_bits(at + 2 + (j / 8) * 2);
+        uvec2 code = grid[packed & 511];
+        uint k = j & 7;
+        uint magnitude = ((k < 4 ? code.x : code.y) >> (8 * (k & 3))) & 255;
+        uint signs = packed >> 9;
+        signs |= (bitCount(signs) & 1) << 7;
+        uint scale_byte = byte_at(at + 66 + j / 32);
+        uint scale = (scale_byte >> (4 * ((j / 16) & 1))) & 15;
+        return half_at(at) * 0.125 * float(2 * scale + 1) * float(magnitude) *
+               (((signs >> k) & 1) != 0 ? -1.0 : 1.0);
+    }
+    if (p.type == 20) { // IQ4_NL: FP16 d, sixteen bytes of paired nibbles.
+        const int values[16] = int[16](-127,-104,-83,-65,-49,-35,-22,-10,1,13,25,38,53,69,89,113);
+        uint at = row_base + (col / 32) * 18;
+        uint j = col & 31;
+        uint q = (byte_at(at + 2 + (j & 15)) >> (4 * (j / 16))) & 15;
+        return half_at(at) * float(values[q]);
+    }
+    if (p.type == 18) { // IQ3_XXS: 256 values / 98 bytes; 32-bit grid words packed into [4096,4224)
+        uint at=row_base+(col/256)*98, j=col&255;
+        uint code=byte_at(at+2+j/4);
+        uvec2 pair=grid[4096+code/2];
+        uint word=(code&1)!=0 ? pair.y : pair.x;
+        uint magnitude=(word>>(8*(j&3)))&255;
+        uint packed=word_at(at+66+4*(j/32));
+        uint signs=(packed>>(7*((j/8)&3)))&127;
+        signs|=(bitCount(signs)&1)<<7;
+        return half_at(at)*0.25*float(2*(packed>>28)+1)*float(magnitude)*(((signs>>(j&7))&1)!=0 ? -1.0 : 1.0);
+    }
+    if (p.type == 12 || p.type == 13) { // Q4_K: 144 bytes, Q5_K: 176 bytes per 256 values
+        uint at=row_base+(col/256)*(p.type == 12 ? 144u : 176u), j=col&255;
+        uint c=j/64, h=(j/32)&1, l=j&31, is=2*c+h, sc, m;
+        if (is < 4) { sc=byte_at(at+4+is)&63; m=byte_at(at+8+is)&63; }
+        else { sc=(byte_at(at+8+is)&15)|((byte_at(at+is)>>6)<<4); m=(byte_at(at+8+is)>>4)|((byte_at(at+4+is)>>6)<<4); }
+        uint q;
+        if (p.type == 12) q=(byte_at(at+16+32*c+l)>>(4*h))&15;
+        else q=((byte_at(at+48+32*c+l)>>(4*h))&15)|(((byte_at(at+16+l)>>(2*c+h))&1)<<4);
+        return half_at(at)*float(sc)*float(q)-half_at(at+2)*float(m);
+    }
+    if (p.type == 1) return half_at(row_base + 2 * col);
+    if (p.type == 30) return uintBitsToFloat(half_bits(row_base + 2 * col) << 16);
+    uint at = row_base + 4 * col;
+    return uintBitsToFloat(byte_at(at) | (byte_at(at+1) << 8) | (byte_at(at+2) << 16) | (byte_at(at+3) << 24));
+}
+void main() {
+    uint row = gl_WorkGroupID.x, token = gl_WorkGroupID.y, lane = gl_LocalInvocationID.x;
+    if (row >= p.rows || token >= p.tokens) return;
+    uint stride = p.out_rows != 0u ? p.out_rows : p.rows;
+    float sum = 0.0;
+    uint base = p.byte_offset + row * p.row_bytes;
+    for (uint col = lane; col < p.width; col += 64) sum += weight(base, col) * x[token * p.width + col];
+    sums[lane] = sum;
+    barrier();
+    for (uint step = 32; step != 0; step >>= 1) {
+        if (lane < step) sums[lane] += sums[lane + step];
+        barrier();
+    }
+    if (lane == 0) y[token * stride + p.out_row_offset + row] = sums[0];
+}
