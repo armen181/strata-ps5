@@ -40,7 +40,8 @@ With `"shared_ram": true` in the config's `vision` section (the default since 17
 first. When less than `stop_below_mib` (2,700) is free after the engine made room, the reader stops right after each picture
 instead of after 120 s, and when there is too little to read the picture at all, the picture is left out: the model gets a
 short note in its place and the conversation goes on. Free at that point on this console: 2.9-3.1 GiB in short chats,
-2.2-2.5 GiB from about 100K tokens on.
+2.2-2.5 GiB from about 100K tokens on. It also stops before a prompt of more than 65,536 tokens (`stop_above_tokens`), and at the
+start of any request when it has been idle for 120 s.
 
 When the reader stops (120 s without a picture), the engine reads those experts back from the files (~0.3 s). The
 same parts are given back when a long conversation's K/V needs the room, and taken back when it shrinks. The answers are
@@ -120,6 +121,7 @@ Teacher-forced against an fp16 K/V run, 13,651 positions:
 | the same stop in normal chats, with RAM free ([issue #2](https://github.com/armen181/strata-ps5/issues/2), fixed 17 Dec 2026) | the same deadlock on another path: the thread that grows the read-buffer pool (`STRATA_PS5_STAGE_GROW`) page-locked a buffer nobody needed and freed it again under the lock | that thread no longer frees page-locked memory, and every other place frees it after the lock is released; `tools/test_ps5_grower.py` (in the patched Strata tree) reproduces it without a GPU |
 | the service stopped when a picture came into a long conversation (seen on 10 Dec 2026) | out of RAM: the reader was started although the engine had no RAM to give, and every killed server left its picture files in `/tmp`, which is RAM | since 17 Dec 2026 `"shared_ram": true` (above), and the server removes the files of dead servers when it starts. The crash did not come back in two tries with the old version, so this is a protection, not a proven cure |
 | sometimes slightly different results for the same prompt, mostly after long prompts (fixed 17 Dec 2026) | `STRATA_VERIFY_DEVICE_PLAN=1` lets the GPU start layer 1 without waiting for the host when every expert of layer 0 is in GPU memory. The host was then still reading the new words' n-gram rows from the M.2, so layer 1 used the rows of the words before, and the conversation's state stayed wrong from there on. Also in upstream Strata v0.2.29 | layer 1 waits for the rows (`STRATA_PLE_FENCE=0` turns the wait off, to compare) |
+| after a picture the reader never stopped while requests followed each other without a pause: long prompts had ~1 GiB less RAM (lowest 251 MiB, in a 250K prompt after a picture and six long chats), and Q4_K_S answered about 25 % slower (fixed 17 Dec 2026, second update) | a timer stopped the idle reader, and it only got a turn when no request was running | the request itself stops the reader before its prompt is read (`_vision_before_prompt` in `server.py`): 927 MiB in the same order, 1.3-1.8 GiB when the 250K prompt comes right after the picture |
 | freed RAM did not come back | glibc kept freed buffers; the GPU driver re-faulted unregistered pages | `mmap`ed buffers + `malloc_trim`; unmap and map fresh |
 | int8 at 256K refused, multi-second GPU pauses | the kernel let the GPU use only half the RAM | `ttm.pages_limit=2621440` |
 | picture reader refused GPU memory with RAM free | the compute driver's system limit counts the page-locked tier | `amdgpu.no_system_mem_limit=1` |

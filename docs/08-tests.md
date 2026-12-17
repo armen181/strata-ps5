@@ -18,7 +18,7 @@ python3 q4http_bench.py --effort off --max-tokens 512 --runs 3 --prompts code,pr
 `--long 6000` first sends a long prompt (~6,000 words), which brings the most used experts into GPU memory as normal use would;
 a freshly started server without it is ~20 % slower for its first answers. Expected medians: **code ~75 tok/s, prose
 ~60 tok/s, math ~67 tok/s**. Speed depends on the text: the drafter guesses code well (~2.7 tokens per step) and
-prose less well.
+prose less well. The other model sizes: Q4_K_S ~55 / ~51 (code / prose), IQ2_S ~84 / ~69.
 
 ## 8.2 A 250K-token prompt
 
@@ -61,6 +61,30 @@ chat 74.6 / 59.9 / 66.8 and 74.3 / 62.0 / 68.2 tok/s, the needle found at 514.6 
 engine, a picture reader and model files made from this repository from scratch: a fresh clone of Strata, the scripts of
 steps 5 and 6, the config and scripts of step 7.
 
+### Mixed use: does it stay up?
+
+```sh
+python3 soak.py 60 --big 2 --seed 11        # 60 minutes, two 250K-token prompts among the rest
+```
+
+`soak.py` sends random steps to the running server: turns of a growing chat, new prompts of 1K to 60K tokens, pictures (their
+text is checked), a picture followed at once by a long prompt, clients that leave in the middle, three requests at once,
+pauses, and 250K-token prompts with a hidden fact. After every step the engine must still be the same process; every fourth
+step also asks for 37*43. One line a step, exit code 1 on any failure. It does not stop the server when RAM gets low. A
+picture that the server leaves out to protect the RAM counts as a failure here.
+
+This console, 17 Dec 2026, with the BF16 table: 161 minutes and 238 steps in all, **no crash, no hang, no wrong check answer, no GPU
+page fault, no out-of-memory kill**; the longest pause inside an answer was 0.2 s.
+
+| | Minutes | 250K prompts | Lowest free RAM |
+| --- | --- | --- | --- |
+| IQ3_XXS (default) | 80 | 2, both found | 599 MiB |
+| Q4_K_S | 50 | 2, both found | 860 MiB |
+| IQ2_S | 31 | 1, found | 583 MiB |
+
+(Three more steps of the first runs sent 269K tokens by mistake; the server refused them with HTTP 400, as it should, and the
+script was corrected.) Before that, IQ3_XXS ran the chat pattern of issue #2: 81 short turns, no hang.
+
 ## 8.5 Exact output
 
 The strongest check that your build behaves like this one: greedy decoding of three fixed prompts (a coding question,
@@ -73,11 +97,15 @@ sudo systemctl start qwen4
 ```
 
 ```
-check-code: decode ..., out aad975d7, ...
-check-capital: decode ..., out 8e69f350, ...
-check-8k: decode ..., out 248d8b9d, ...
-EXACT: all three outputs match the reference (code aad975d7, capital 8e69f350, 8k 248d8b9d)
+n-gram table: Qwen4-35B-A3B-ngram-BF16.gguf
+check-code: decode ..., out 9066aac3, ...
+check-capital: decode ..., out c7a0c38d, ...
+check-8k: decode ..., out 5c3a0684, ...
+EXACT: all three outputs match the reference (code 9066aac3, capital c7a0c38d, 8k 5c3a0684)
 ```
+
+With the Q8_0 n-gram table the references are `aad975d7`, `8e69f350` and `248d8b9d`; the script looks at the link and picks the right
+ones.
 
 Same engine source, same model files, same GPU: the same tokens, bit for bit. A mismatch means something differs (a
 file, a switch, the build); find it before comparing speeds. With an engine built before 17 Dec 2026 the 8K prompt failed

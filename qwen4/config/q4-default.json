@@ -42,7 +42,8 @@
     "STRATA_PS5_GEMM_TAIL": "1",
     "STRATA_SCORES_THREAD": "1",
     "STRATA_PS5_SCORES_THREAD_MIN_BLOCKS": "1024",
-    "STRATA_PS5_LM_IMAGE": "1"
+    "STRATA_PS5_LM_IMAGE": "1",
+    "STRATA_UNBUFFERED_LOAD": "1"
   },
   "args": [
     "--pack",
@@ -53,6 +54,8 @@
     "/data/models/qwen4-35b-a3b-gsq-rco/iq3xxs-trunk40.gguf",
     "--ple-gguf",
     "/data/models/qwen4-35b-a3b-gsq-rco/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+    "--ple-row-cache",
+    "524288",
     "--expert-profile",
     "/data/models/qwen4-35b-a3b-gsq-rco/profile-strp-perbyte.bin",
     "--mtp",

@@ -23,7 +23,7 @@ the K/V format ("8-bit") and the context size.
 
 The service runs, as user `ps5`, `/usr/local/sbin/qwen4-start`, which waits for the GPU, removes a stale pid file and
 runs `q4serve.sh start $QWEN4_CONFIG --lan-open`. `QWEN4_CONFIG` defaults to `/data/build/q4/ps5/q4-default.json`.
-To boot with another config:
+<a id="choose-the-model"></a>To boot with another config, for example another model size (`q4-q4ks.json` or `q4-iq2s.json`, [06](06-model.md#another-model-size)):
 
 ```sh
 sudo systemctl edit qwen4          # add the two lines below, save
@@ -70,9 +70,10 @@ describe and measure. The main arguments:
 | `--max-context` | 262144 | 256K-token window |
 | `--kv` / `--kv-grow` | `int8` | the K/V cache in 8 bits, grown in 2 MiB steps as the conversation grows and trimmed after it |
 | `--resident-budget-gib` | 3.3 | page-locked RAM for the middle tier of experts (the "RAM tier") |
-| `--expert-cache` | 3000 | MiB of GPU memory for the hottest experts (with `--expert-profile` as the starting set) |
+| `--expert-cache` | 3000 | GPU memory for the hottest experts (with `--expert-profile` as the starting set), counted in experts of the largest size: 3000 x 1.35 MB = 3.78 GiB here |
 | `--mtp` / `--spec` | drafter, 3 | Qwen's draft layer proposes 3 tokens per step; the model checks them in one pass |
 | `--prefill` | 4096 | prompt chunk size |
+| `--ple-row-cache` | 524288 | n-gram table rows kept in RAM (256 bytes each with the BF16 table, 136 with Q8_0). Changes speed and RAM, not results |
 | `--pcie-mode direct`, `--pcie-frac 1` | | experts that are not in GPU memory are computed by the GPU straight from page-locked RAM |
 | `--deterministic` | | the same prompt and settings give the same output (the exact-output tests depend on it) |
 | `--prompt-cache 2`, `--conversation-cache-mib 0` | | keep two conversation checkpoints between requests (a follow-up message does not re-read the whole conversation); no RAM for parked conversations |
@@ -85,7 +86,9 @@ them back when the reader is gone). The `env` section holds the engine's switche
 
 `shared_ram: true` protects a long conversation. With less than `stop_below_mib` (2,700 MiB) of RAM free the reader stops right
 after each picture, so the next new picture waits ~5 s for it to start again. This console is under that limit from about 100K
-tokens on. A picture that cannot be read at all is replaced by a short note to the model instead of stopping the service.
+tokens on. A picture that cannot be read at all is replaced by a short note to the model instead of stopping the service. The reader
+also stops before any prompt of more than `stop_above_tokens` (65,536) tokens, and at the next request once it has been idle for
+`elastic_idle_s`.
 
 Without pictures: remove `--vision` and the `vision` section (saves nothing while no picture is sent; the reader only
 runs on demand).

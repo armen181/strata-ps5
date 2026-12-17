@@ -12,6 +12,21 @@ move between them while the model runs.
 
 ## Updates
 
+**17 Dec 2026, second update** ([how to get it](docs/05-engine.md#54-update-an-older-build), no rebuild if you already have
+the first one):
+
+- **Three model sizes to choose from** ([below](#choose-a-model-size)). IQ3_XXS stays the default.
+- **The full-precision n-gram table** (BF16, 41 GB) is the new default download. It is as fast as the 21.8 GB one, which stays
+  available.
+- **Fixed: the picture reader kept its RAM as long as requests followed each other without a pause.** A picture,
+  some long chats and then a 250K-token prompt left only 251 MiB free. Now the reader stops before a long prompt: 927 MiB in the
+  same order.
+- **Fixed: the SSD build stopped with "has no ps5_autoloader/"** ([issue #1](https://github.com/armen181/strata-ps5/issues/1)).
+  The ps5-linux image has no such folder, and it is not needed. [Step 3.2](docs/03-linux-ssd.md#32-the-ps5-boot-files) now explains it.
+- **Corrected advice:** this guide told people who could not rebuild to set `STRATA_VERIFY_DEVICE_PLAN` to `0`. Do not: the old
+  engine had GPU page faults in two of three test runs with it. [Update](docs/05-engine.md#54-update-an-older-build) instead.
+- **Tested for crashes:** 2 h 40 min of mixed use over the three models, without one ([how](docs/08-tests.md#mixed-use-does-it-stay-up)).
+
 **17 Dec 2026: please rebuild the engine** ([how](docs/05-engine.md#54-update-an-older-build), about 25 minutes).
 
 Fixed:
@@ -45,7 +60,7 @@ Measured on one PS5 (standard model, 36 GPU compute units, 14.4 GiB RAM visible 
 | Answer speed (server, warm) | code **~75 tok/s**, prose **~60 tok/s**, math **~67 tok/s** |
 | Prompt reading (17 Dec 2026) | ~670 tok/s for an 8K prompt, ~760 for 35K to 144K, **~735 tok/s for a 250K prompt** (needle found) |
 | Pictures | on demand: the GPU picture reader starts with the first picture (~8 s), then 4-8 s per picture answer (9-16 s in conversations of about 100K tokens and more) |
-| Free RAM | lowest 1.2 GiB during a 250K-token prompt; the OS itself uses ~600 MiB |
+| Free RAM | lowest 1.2 GiB during a 250K-token prompt, ~600 MiB in mixed use with pictures and long chats; the OS itself uses ~600 MiB |
 | API | OpenAI (`/v1/chat/completions`) and Anthropic (`/v1/messages`) compatible, web chat UI on port 8095 |
 
 Quality: since 9 Dec 2026 every speed change was accepted only if the model's output stayed **bit-identical**
@@ -57,6 +72,34 @@ Some earlier changes (the prompt GEMM, grouped expert products, the 3-token draf
 near-tie tokens; the lab notes record each one. The K/V cache format is the main quality choice: int8 against an fp16 cache gives top-1
 agreement 0.852 and KL 0.272 (two fp16 runs that differ only in rounding: 0.858 and 0.257; the older q4_0 cache:
 0.824 and 0.360). Details: [docs/09-how-it-works.md](docs/09-how-it-works.md).
+
+## Choose a model size
+
+The same model in three sizes, each with its own configuration, all with the 256K context and pictures. Measured on the same
+console on 17 Dec 2026:
+
+| | IQ2_S (smallest) | **IQ3_XXS (default)** | Q4_K_S (largest) |
+| --- | --- | --- | --- |
+| Configuration | `q4-iq2s.json` | `q4-default.json` | `q4-q4ks.json` |
+| Download / experts | 13.4 GB / 10.1 GB | 15.5 GB / 12.1 GB | 20.9 GB / 16.9 GB |
+| Answer speed: code / prose | 84 / 69 tok/s | **74 / 62 tok/s** | 55 / 51 tok/s |
+| Prompt reading: 8K / 35K / 144K | 706 / 767 / 770 tok/s | 683 / 766 / 766 tok/s | 685 / 758 / 760 tok/s |
+| 250K-token prompt right after a picture | needle found, 1.3 GiB RAM free | needle found, 1.4 GiB RAM free | needle found, 1.8 GiB RAM free |
+| Same 8.7K-token request six times | bit-identical | bit-identical | bit-identical |
+| [Mixed-use crash test](docs/08-tests.md#mixed-use-does-it-stay-up) | 31 min, no crash, at least 583 MiB RAM free | 80 min, no crash, at least 599 MiB RAM free | 50 min, no crash, at least 860 MiB RAM free |
+| Quality: average of four benchmarks, measured by the model's authors (original model: 79.4) | 76.1 (95.8 %) | 79.4 (99.9 %) | 79.9 (100.6 %) |
+
+Prompts are read equally fast because the calculation is the same. Answers are slower with a larger model because fewer of its
+experts fit in the console's RAM and the rest comes from the M.2 for every word (Q4_K_S: about 50 MB per token). The
+benchmarks (AIME25, GPQA-Diamond, LiveCodeBench v6, DeepSWE 1.1) are from the
+[model card](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF), not from this console; the authors call differences
+like the one between IQ3_XXS and Q4_K_S noise. How to install another size: [docs/06](docs/06-model.md#another-model-size).
+
+All three use the same **n-gram table**, which the engine reads from the M.2. The default is the full-precision one (BF16, 41 GB);
+`NGRAM=q8 get-model.sh` gets the Q8_0 version (21.8 GB) instead. With 21 answers per setup no model was measurably slower with
+the large table (differences up to 1.2 %, less than the measurement error), once the engine's row cache holds half as many of the
+larger rows (`--ple-row-cache 524288`, set in all three configurations; the results are bit-identical with either cache size). We
+have not measured whether the larger table gives better answers.
 
 ## Start here
 
@@ -94,9 +137,9 @@ More: [how it works and what was tried](docs/09-how-it-works.md), [troubleshooti
 | `linux/m2/` | `prepare-m2.sh`: the M.2 layout the PS5 OS leaves alone |
 | `linux/rocm/` | the ROCm apt source and pin, a rocBLAS check program |
 | `qwen4/ps5-qwen4-strata-v0229.patch` | all engine and server changes, for `git apply` on Strata v0.2.29 |
-| `qwen4/config/` | `q4-default.json`: the server configuration (engine, switches, picture reader) |
+| `qwen4/config/` | the server configurations (engine, switches, picture reader): `q4-default.json`, and one for each other model size |
 | `qwen4/scripts/` | `q4serve.sh` (start/stop), the picture reader wrapper, build and model scripts |
-| `qwen4/tests/` | speed benchmark, 250K needle test, picture tests, exact-output proof, quality proof |
+| `qwen4/tests/` | speed benchmark, 250K needle test, mixed-use crash test, picture tests, exact-output proof, quality proof |
 | `qwen4/notes/` | the lab notes of how the setup was reached, with all measurements |
 | `archive/` | the earlier Qwen3.8 Flash-Next stack, the native PS5 app and other models (November 2026, not maintained) |
 | `tools/check-publish.sh` | scans the repository for addresses, keys and large files before a push |

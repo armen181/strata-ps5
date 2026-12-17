@@ -5367,7 +5367,7 @@ index deecc8759..3a1246aa0 100644
              const strata::core::PcieModel& pm = drive.d.pcie_model;
              std::printf("%-24s CPU %.0f us + %.0f an expert + %.0f a PCIe one, GPU %.0f us + %.0f a PCIe expert (the "
 diff --git a/terminal/serve/server.py b/terminal/serve/server.py
-index ad00bc815..1d9de0d67 100644
+index ad00bc815..71d1ce5a6 100644
 --- a/terminal/serve/server.py
 +++ b/terminal/serve/server.py
 @@ -422,6 +422,56 @@ def end_leftover_engines(exe: str) -> None:
@@ -5458,7 +5458,7 @@ index ad00bc815..1d9de0d67 100644
  
      def __init__(self, cfg: dict, log=None, env: dict | None = None, lazy: bool = False):
          args = self.reader_args(cfg)
-@@ -3379,6 +3437,13 @@ class Vision:
+@@ -3379,6 +3437,15 @@ class Vision:
          self.elastic = cfg.get("elastic") is True
          self.elastic_mib = self.elastic_ask_mib(cfg, self.max_tokens)
          self.elastic_idle_s = float(cfg.get("elastic_idle_s") or 120)
@@ -5469,10 +5469,12 @@ index ad00bc815..1d9de0d67 100644
 +        self.shared_ram = cfg.get("shared_ram") is True
 +        self.stop_below_mib = int(cfg.get("stop_below_mib") or self.elastic_mib)
 +        self.stop_after_read = cfg.get("stop_after_read") is True
++        # ... and no prompt of more than stop_above_tokens is read beside it (the K/V cache of a long conversation needs its RAM)
++        self.stop_above_tokens = int(cfg.get("stop_above_tokens") or 65536)
          if not lazy and not self.elastic:
              try:
                  self._start()
-@@ -5155,6 +5220,9 @@ class Service:
+@@ -5155,6 +5222,9 @@ class Service:
          the encoder starts anyway, as a non-elastic one would.  A CPU reader (no "gpu" in the vision section) uses no VRAM:
          it just starts, and the cache is not asked."""
          v = self.vision
@@ -5482,7 +5484,7 @@ index ad00bc815..1d9de0d67 100644
          if not getattr(v, "elastic", False) or v.alive():
              return
          if getattr(v, "cpu_only", False):               # a CPU reader needs no VRAM, so the cache is not asked
-@@ -5171,9 +5239,21 @@ class Service:
+@@ -5171,9 +5241,21 @@ class Service:
              try:
                  out = self.engine.vram((self._engine_reserve() or 0) + v.elastic_mib)
                  self.vision_held = True
@@ -5504,7 +5506,7 @@ index ad00bc815..1d9de0d67 100644
                  self.vision_no_shrink = "--vram-elastic" in str(e)     # an engine that never shrinks: not asked again
                  note = "" if self.vision_no_shrink and self.vision_no_shrink_said else f" ({e})"
                  self.vision_no_shrink_said = True
-@@ -5191,7 +5271,7 @@ class Service:
+@@ -5191,7 +5273,7 @@ class Service:
          took = f", {free0 - free1} MiB of VRAM" if free0 is not None and free1 is not None else ""
          on_cpu = getattr(v, "on_cpu", False)
          print(f"[strata] images: the image encoder started in {time.time() - t0:.1f} s{', on the CPU' if on_cpu else took}", flush=True)
@@ -5513,7 +5515,7 @@ index ad00bc815..1d9de0d67 100644
              # the CPU reader needs no VRAM: the cache takes back what it made room for
              try:
                  self.engine.vram(self._engine_reserve())
-@@ -5199,6 +5279,39 @@ class Service:
+@@ -5199,6 +5281,58 @@ class Service:
                  print(f"[strata] images: the expert cache did not grow back ({e})", flush=True)
              self.vision_held = False
  
@@ -5524,6 +5526,25 @@ index ad00bc815..1d9de0d67 100644
 +            return
 +        self.vision_stop_after_read = False
 +        self._vision_stop("to leave its RAM to the prompt")
++
++    def _vision_before_prompt(self, tokens: int) -> None:
++        """"shared_ram": a request of `tokens` prompt tokens is about to run (the caller holds self.fifo; its pictures are read).
++        The idle timer only gets a turn when no request runs: with requests that follow each other without a pause it never
++        stopped the reader, and the prompts had 1 GiB less RAM.  So the request itself stops a reader that is idle for
++        elastic_idle_s, and any reader when the prompt is long."""
++        v = self.vision
++        if not (getattr(v, "shared_ram", False) and getattr(v, "elastic", False)) or not (self.vision_held or v.alive()):
++            return
++        if time.time() - self.last_image_at >= v.elastic_idle_s:
++            why = f"after {v.elastic_idle_s:g} s without a picture"
++        elif tokens > getattr(v, "stop_above_tokens", 65536):
++            why = f"to leave its RAM to a prompt of {tokens:,} tokens"
++        else:
++            return
++        try:
++            self._vision_stop(why)
++        except Exception as e:                          # the request goes on; the idle timer tries again
++            print(f"[strata] images: stopping the image encoder: {e}", flush=True)
 +
 +    def _vision_stop(self, why: str) -> None:
 +        """Stop an elastic encoder and give its room back to the engine (the caller holds self.fifo)."""
@@ -5553,7 +5574,7 @@ index ad00bc815..1d9de0d67 100644
      def _vision_room_check(self, v, note: str):
          """The expert cache cannot make room: the GPU reader goes into the VRAM that is free, if that is READER_NEEDS_MIB, else the
          CPU reader reads (a picture is read right either way)."""
-@@ -5426,6 +5539,8 @@ class Service:
+@@ -5426,6 +5560,8 @@ class Service:
              vision_started = True
          if self.loaded():
              return
@@ -5562,7 +5583,7 @@ index ad00bc815..1d9de0d67 100644
          if getattr(self.engine, "unloaded", False):
              print("[strata] loading the model again (it was unloaded) ...", flush=True)
          else:
-@@ -6023,8 +6138,15 @@ class Service:
+@@ -6023,8 +6159,15 @@ class Service:
                              src = fetched[item["source"]] = Vision.download(src)   # outside the FIFO, as in prepare()
                          if self.vision is not None:
                              with self._turn(cancel):  # the encoder takes its turn with the requests (see below)
@@ -5580,7 +5601,7 @@ index ad00bc815..1d9de0d67 100644
                          else:
                              # Hy4-Flash in-process vision: validate readability without invoking a sidecar encoder
                              Vision.normalize(src if isinstance(src, bytes) else Vision.load(src))
-@@ -6041,6 +6163,17 @@ class Service:
+@@ -6041,6 +6184,17 @@ class Service:
  
  
      def prepare(self, messages, tools, kwargs, max_new=None, force=None, req=None, cancel=None):
@@ -5598,7 +5619,7 @@ index ad00bc815..1d9de0d67 100644
          """-> (ids, thinking, max_new). An unset or non-positive max_new (some clients send -1) means "unlimited":
          the rest of the context.  `force` (forced_call): without thinking the reply starts with it, so it ends the
          prompt; with thinking, Service.run writes it once the thinking is over."""
-@@ -6149,13 +6282,19 @@ class Service:
+@@ -6149,13 +6303,19 @@ class Service:
          with (self._turn(cancel) if images else contextlib.nullcontext()), \
                  (self.vision.batch() if images and hasattr(self.vision, "batch") else contextlib.nullcontext()):
              if images:
@@ -5620,6 +5641,14 @@ index ad00bc815..1d9de0d67 100644
                  # one <|image_pad|> per image -> one per image token.  Only the markers the template writes for an image
                  # (right after <|vision_start|>) are images: the same text inside a message (an agent reading these docs,
                  # #150) is kept as plain text, or it took an image's place and the counts no longer matched.
+@@ -6666,6 +6826,7 @@ class Service:
+                     # loaded engine has nothing to start, so it does not wait for the fifo at all
+                     if not par:
+                         self.ensure_loaded()
++                        self._vision_before_prompt(len(ids))
+                     elif not (self.loaded() and not self._vision_down()):
+                         with self._inference_fifo(deadline, cancel):
+                             self.ensure_loaded()
 diff --git a/terminal/serve/test_vision_elastic.py b/terminal/serve/test_vision_elastic.py
 index 78a70af36..0d07b62c2 100644
 --- a/terminal/serve/test_vision_elastic.py
@@ -5697,10 +5726,10 @@ index 78a70af36..0d07b62c2 100644
      unittest.main()
 diff --git a/terminal/serve/test_vision_shared_ram.py b/terminal/serve/test_vision_shared_ram.py
 new file mode 100644
-index 000000000..ff2fd79af
+index 000000000..8c1a63b0f
 --- /dev/null
 +++ b/terminal/serve/test_vision_shared_ram.py
-@@ -0,0 +1,263 @@
+@@ -0,0 +1,313 @@
 +"""PS5: the picture reader and the engine share the machine's RAM (the vision section's "shared_ram": true).  Each test is
 +a way the server was stopped by the kernel's OOM killer on the console (December 2026):
 +
@@ -5715,6 +5744,8 @@ index 000000000..ff2fd79af
 +import subprocess
 +import sys
 +import tempfile
++import threading
++import time
 +import unittest
 +from pathlib import Path
 +from unittest import mock
@@ -5882,6 +5913,52 @@ index 000000000..ff2fd79af
 +        self.ask("a.png")
 +        self.assertFalse(self.vision.up or self.svc.vision_held)
 +
++    # ---- requests that follow each other without a pause: the idle timer never gets a turn (Dec 17: the reader stayed up for
++    # 12 minutes, 251 MiB of RAM were left in a 250K prompt)
++    def generate(self, tokens=8):
++        real = self.engine.generate
++        def gen(ids, *a, **k):
++            self.log.append("engine: prompt")
++            return real(ids, *a, **k)
++        with mock.patch.object(self.engine, "generate", gen):
++            for _ in self.svc._run([1] * tokens, False, None, 4, {}, threading.Event()):
++                pass
++
++    def test_an_idle_reader_stops_before_the_next_prompt(self):
++        self.service(free=3166)
++        self.ask("a.png")
++        self.svc.last_image_at = time.time() - self.vision.elastic_idle_s - 1
++        self.log.clear()
++        self.generate()
++        self.assertEqual(self.log, ["reader: stopped", "engine: room given back", "engine: prompt"])
++        self.assertFalse(self.vision.up or self.svc.vision_held)
++
++    def test_a_reader_used_just_now_stays_for_a_short_prompt(self):
++        self.service(free=3166)
++        self.ask("a.png")
++        self.svc.last_image_at = time.time()
++        self.log.clear()
++        self.generate()
++        self.assertEqual(self.log, ["engine: prompt"])
++        self.assertTrue(self.vision.up and self.svc.vision_held)
++
++    def test_a_long_prompt_never_shares_the_ram_with_the_reader(self):
++        self.service(free=3166)
++        self.vision.stop_above_tokens = 1000
++        self.ask("a.png")
++        self.svc.last_image_at = time.time()
++        self.log.clear()
++        self.generate(tokens=1001)
++        self.assertEqual(self.log, ["reader: stopped", "engine: room given back", "engine: prompt"])
++
++    def test_without_the_key_the_idle_timer_alone_stops_the_reader(self):
++        self.service(free=3166, shared=False)
++        self.ask("a.png")
++        self.svc.last_image_at = 1.0
++        self.log.clear()
++        self.generate(tokens=100000)
++        self.assertEqual(self.log, ["engine: prompt"])
++
 +    # ---- an engine that died
 +    def test_a_stopped_engine_is_never_started_beside_the_reader(self):
 +        self.service(free=3166)
@@ -5916,6 +5993,8 @@ index 000000000..ff2fd79af
 +        self.assertEqual((v.shared_ram, v.stop_after_read), (True, True))
 +        self.assertEqual(Vision({**base, "elastic_mib": 3100}, lazy=True).stop_below_mib, 3100)
 +        self.assertEqual(Vision({**base, "elastic_mib": 3100, "stop_below_mib": 2700}, lazy=True).stop_below_mib, 2700)
++        self.assertEqual(v.stop_above_tokens, 65536)
++        self.assertEqual(Vision({**base, "stop_above_tokens": 30000}, lazy=True).stop_above_tokens, 30000)
 +
 +
 +@unittest.skipIf(os.name == "nt", "the folder's owner is asked with a signal 0")
