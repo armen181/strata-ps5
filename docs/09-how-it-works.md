@@ -36,6 +36,12 @@ asks the engine for room (`elastic_mib` 3100), and the engine
    are read from the M.2 meanwhile), and
 3. keeps its buffer pool small while the reader runs (`STRATA_PS5_HOLD_STAGE_CAP`).
 
+With `"shared_ram": true` in the config's `vision` section (the default since 17 Dec 2026) the server also looks at the RAM
+first. When less than `stop_below_mib` (2,700) is free after the engine made room, the reader stops right after each picture
+instead of after 120 s, and when there is too little to read the picture at all, the picture is left out: the model gets a
+short note in its place and the conversation goes on. Free at that point on this console: 2.9-3.1 GiB in short chats,
+2.2-2.5 GiB from about 100K tokens on.
+
 When the reader stops (120 s without a picture), the engine reads those experts back from the files (~0.3 s). The
 same parts are given back when a long conversation's K/V needs the room, and taken back when it shrinks. The answers are
 bit-identical whether the parts are in RAM or not (checked with the exact test of [08](08-tests.md)).
@@ -63,6 +69,10 @@ teacher-forced comparison.
 | `STRATA_PS5_EXPERT_BATCH=8` | patch | prompt expert products in groups of 8 experts per launch | rounding (summation order) |
 | `STRATA_PREFILL_LAYER_MAJOR=1`, `STRATA_LM_HIP=1`, `STRATA_PREFILL_LM_TOKENS=8192` | Strata | prompts layer by layer over 8,192-token chunks (each expert read once per chunk) | same as 4096 chunks |
 | `STRATA_ATTN_PRE75=1` | Strata | Strata's newer attention kernel (DPP lane exchange) on this GPU (+7 % prompt) | same |
+| `STRATA_PS5_PATTN=1` | patch | Strata's split attention kernel for prompts, ported to this GPU (wave32): the attention part of a 35K prompt takes 3.2 s instead of 11.2 s | same |
+| `STRATA_SCORES_THREAD=1`, `STRATA_PS5_SCORES_THREAD_MIN_BLOCKS=1024` | Strata, patch | scores the context blocks on a thread for long prompts (+13 % at 144K) | same |
+| `STRATA_PS5_GEMM_TAIL=1` | patch | a smaller matrix tile for experts with few rows left (+2 % prompt) | same |
+| `STRATA_PS5_LM_IMAGE=1` | patch | prompts with pictures layer by layer too (+10 % prompt) | rounding (picture prompts only) |
 | `STRATA_PS5_MMVQ_WAVE=2` | patch | one wavefront per row for the dense matrix-vector products | same |
 | `STRATA_EXP_MODE=8`, `STRATA_PS5_PCIE_FULL=1` | Strata, patch | the fused gate/up + shared-memory down expert kernels, also for RAM-tier experts | same |
 | `STRATA_ROUTE_WIN=1`, `STRATA_LOOKAHEAD=0`, `STRATA_VERIFY_DEVICE_PLAN=1` | Strata | routing for the whole verify window at once, no router look-ahead, the expert plan built on the GPU | same |
@@ -70,6 +80,12 @@ teacher-forced comparison.
 | `STRATA_PS5_RAM_TAIL_MIB=1200`, `STRATA_PS5_HOLD_STAGE_CAP=128` | patch | the releasable RAM-tier tail and the buffer cap while the picture reader runs | same |
 | `STRATA_RESIDENT_HEADROOM_GIB=1`, `STRATA_UMA_RESERVE_GIB=1` | Strata | RAM kept free beside the tiers | - |
 | `HSA_ENABLE_SDMA=0`, `GPU_MAX_HW_QUEUES=1` | ROCm | no copy engines, one hardware queue (what works on this GPU) | - |
+
+The patch also has two switches that the config leaves **off**: `STRATA_PS5_KV_DEMOTE=1` with `STRATA_RAM_ADAPT=1` keeps the
+experts that a long conversation pushes out of GPU memory in RAM instead of reading them from the M.2. Measured: at
+200K tokens follow-up answers are ~10 % faster and the first answer after the prompt 15-65 % faster, at 100K nothing changes,
+and short chats are 3-5 % slower. The results are the same bits (three 110K-token requests, 200 positions each). Worth trying
+if you mostly work above 150K tokens.
 
 The patch also contains: the q5_1 K/V format (`--kv q5_1`, Hadamard-rotated, 768 bytes per cell), the engine's RAM
 handling for the picture reader (`VRAM` command), the PS5 drafter tool `mtp_qwen4_rt_ps5.py`, gfx1013 build fixes, the
@@ -101,6 +117,9 @@ Teacher-forced against an fp16 K/V run, 13,651 positions:
 | --- | --- | --- |
 | GPU page fault in long answers (~40-80K context) | a new K/V memory chunk used while the driver was moving the GPU's memory | `STRATA_PS5_MAP_GUARD` (0 of 164 stress grows faulted), then the kernel's TLB fix |
 | the engine stopped ("no progress for 60 s") when RAM ran low during an answer | a deadlock: freeing a page-locked buffer under a lock waits for the GPU, the GPU waited for the host, the host for the lock | the trim is deferred to the next quiet point |
+| the same stop in normal chats, with RAM free ([issue #2](https://github.com/armen181/strata-ps5/issues/2), fixed 17 Dec 2026) | the same deadlock on another path: the thread that grows the read-buffer pool (`STRATA_PS5_STAGE_GROW`) page-locked a buffer nobody needed and freed it again under the lock | that thread no longer frees page-locked memory, and every other place frees it after the lock is released; `tools/test_ps5_grower.py` (in the patched Strata tree) reproduces it without a GPU |
+| the service stopped when a picture came into a long conversation (seen on 10 Dec 2026) | out of RAM: the reader was started although the engine had no RAM to give, and every killed server left its picture files in `/tmp`, which is RAM | since 17 Dec 2026 `"shared_ram": true` (above), and the server removes the files of dead servers when it starts. The crash did not come back in two tries with the old version, so this is a protection, not a proven cure |
+| sometimes slightly different results for the same prompt, mostly after long prompts (fixed 17 Dec 2026) | `STRATA_VERIFY_DEVICE_PLAN=1` lets the GPU start layer 1 without waiting for the host when every expert of layer 0 is in GPU memory. The host was then still reading the new words' n-gram rows from the M.2, so layer 1 used the rows of the words before, and the conversation's state stayed wrong from there on. Also in upstream Strata v0.2.29 | layer 1 waits for the rows (`STRATA_PLE_FENCE=0` turns the wait off, to compare) |
 | freed RAM did not come back | glibc kept freed buffers; the GPU driver re-faulted unregistered pages | `mmap`ed buffers + `malloc_trim`; unmap and map fresh |
 | int8 at 256K refused, multi-second GPU pauses | the kernel let the GPU use only half the RAM | `ttm.pages_limit=2621440` |
 | picture reader refused GPU memory with RAM free | the compute driver's system limit counts the page-locked tier | `amdgpu.no_system_mem_limit=1` |

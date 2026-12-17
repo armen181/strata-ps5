@@ -1,7 +1,8 @@
 # 8. Check speed, long context, pictures and exact output
 
-All scripts are in `/data/build/q4/ps5` after step 7.1. The numbers below are this console's (10 Dec 2026, default
-config). A long test should run with nothing else using RAM: no builds, no second engine. The API tests talk to
+All scripts are in `/data/build/q4/ps5` after step 7.1. The numbers below are this console's (default config;
+10 Dec 2026, the long prompt and the exact output 17 Dec 2026). A long test should run with nothing else using RAM: no
+builds, no second engine. The API tests talk to
 `http://127.0.0.1:8095` without an API key (the default `--lan-open`); with `--lan`, give `q4http_bench.py` and
 `q4needle.py` `--key KEY`, or test with `--lan-open`.
 
@@ -22,12 +23,12 @@ prose less well.
 ## 8.2 A 250K-token prompt
 
 ```sh
-./needle-guard.sh 250000 results/needle-250k.txt      # ~9 minutes
+./needle-guard.sh 250000 results/needle-250k.txt      # ~6 minutes
 ```
 
 `q4needle.py` builds a 250,000-token text with one fact hidden at 37 % depth and asks for it; `needle-guard.sh`
 watches the free RAM every second and stops the server if it falls under 250 MiB (it never did with this config).
-Expected: the needle **found**, prompt reading **~515 tok/s**, lowest free RAM **~1.2 GiB**.
+Expected: the needle **found**, prompt reading **~735 tok/s**, lowest free RAM **~1.4 GiB**.
 
 ## 8.3 Pictures
 
@@ -79,10 +80,35 @@ EXACT: all three outputs match the reference (code aad975d7, capital 8e69f350, 8
 ```
 
 Same engine source, same model files, same GPU: the same tokens, bit for bit. A mismatch means something differs (a
-file, a switch, the build); find it before comparing speeds. The server's own answers are **not** a substitute: the
-adaptive GPU cache changes which experts sit in GPU memory between requests, and that changes rounding, so the same
-question can get a slightly different answer on a second request. Only the first answers of a freshly started server
-are repeatable ([`seqtest.sh`](../qwen4/tests/seqtest.sh) uses that).
+file, a switch, the build); find it before comparing speeds. With an engine built before 17 Dec 2026 the 8K prompt failed
+about one run in ten (4 of 42) without any of that being wrong: see the next check.
+
+### The same request again and again
+
+```sh
+sudo systemctl stop qwen4
+cd /data/build/q4/ps5 && python3 ~/strata-ps5/qwen4/tests/repeatcheck.py q4-default.json mycheck --n 30     # ~9 minutes
+sudo systemctl start qwen4
+```
+
+It sends one 8.7K-token prompt 30 times to one server (prompt cache off), forces every answer to the same tokens and
+compares a hash of all logits at every position. The last line must say `0 not bit-identical`.
+
+This console, 17 Dec 2026: 0 of 29 (the first request is the reference). The engine before that: 9 of 29. The bug depends on how
+fast the M.2 answers, so there is also a harder test that delays those reads by 4 ms: with
+`--env STRATA_TEST_PLE_DELAY_US=4000`, 0 of 7 requests differ, and 4 of 4 do when the fix is switched off
+(`--env STRATA_PLE_FENCE=0`).
+
+This page used to say that the moving GPU cache changes rounding and so makes answers differ. For short prompts that was
+wrong: what we saw was the n-gram bug ([09](09-how-it-works.md#problems-found-and-fixed)). With the prompt cache on, two
+requests can still differ in rounding, because a continued conversation is read in other chunk sizes than a new one.
+
+**Known and not solved: very long prompts.** With `--n 4 --tokens 200 --lines 2500` (51K tokens) all results are identical.
+With `--lines 5300` (110K tokens) they are not: the first, second and third request after a server start each give their own
+result. It is not timing: a new server repeats the same first, second and third result, and the engine before 17 Dec gives
+exactly the same ones, bit for bit (200 of 200 positions, three requests). Between two requests the log-probability of the
+likeliest token moves by 0.01 on average (at most 0.2), and another token becomes the likeliest at 1-2 % of the positions.
+Something in the engine's state after a long prompt depends on the requests before it; we have not found out what.
 
 ## 8.6 Quality proof (teacher forcing)
 

@@ -37,7 +37,12 @@
     "STRATA_PS5_PCIE_FULL": "1",
     "STRATA_VERIFY_DEVICE_PLAN": "1",
     "STRATA_PS5_RAM_TAIL_MIB": "1200",
-    "STRATA_PS5_HOLD_STAGE_CAP": "128"
+    "STRATA_PS5_HOLD_STAGE_CAP": "128",
+    "STRATA_PS5_PATTN": "1",
+    "STRATA_PS5_GEMM_TAIL": "1",
+    "STRATA_SCORES_THREAD": "1",
+    "STRATA_PS5_SCORES_THREAD_MIN_BLOCKS": "1024",
+    "STRATA_PS5_LM_IMAGE": "1"
   },
   "args": [
     "--pack",
@@ -89,6 +94,8 @@
     "elastic_idle_s": 120,
     "env": {
       "LD_PRELOAD": ""
-    }
+    },
+    "shared_ram": true,
+    "stop_below_mib": 2700
   }
 }

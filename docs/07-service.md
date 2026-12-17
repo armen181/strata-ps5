@@ -62,8 +62,8 @@ listens on 127.0.0.1 only.
 
 ## 7.4 The configuration
 
-[`qwen4/config/q4-default.json`](../qwen4/config/q4-default.json) is the console's running default (there:
-`q4-default-int8-vision-v3.json`), with only the engine path and log file changed. The main arguments:
+[`qwen4/config/q4-default.json`](../qwen4/config/q4-default.json) is the configuration these pages
+describe and measure. The main arguments:
 
 | Argument | Value | What |
 | --- | --- | --- |
@@ -82,6 +82,10 @@ The `vision` section: the reader of step 5 (`gpu: true`), `max_tokens` 1024 per 
 the first picture, stopped after `elastic_idle_s` 120 s without one) and `elastic_mib` 3100: before the reader starts,
 the engine frees up to 3.1 GiB of RAM for it (it gives back part of its RAM tier and its grown read buffers, and takes
 them back when the reader is gone). The `env` section holds the engine's switches ([09](09-how-it-works.md)).
+
+`shared_ram: true` protects a long conversation. With less than `stop_below_mib` (2,700 MiB) of RAM free the reader stops right
+after each picture, so the next new picture waits ~5 s for it to start again. This console is under that limit from about 100K
+tokens on. A picture that cannot be read at all is replaced by a short note to the model instead of stopping the service.
 
 Without pictures: remove `--vision` and the `vision` section (saves nothing while no picture is sent; the reader only
 runs on demand).

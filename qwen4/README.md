@@ -12,6 +12,7 @@
 | `tests/needle-guard.sh`, `q4needle.py` | a 250K-token needle test with a RAM guard | [08](../docs/08-tests.md) |
 | `tests/pic_test.py`, `text_test.py`, `vision-test.sh` | pictures and text through the API; the reader alone | [08](../docs/08-tests.md) |
 | `tests/validate.sh`, `seqtest.sh` | everything in one run; repeatable answers from a fresh server | [08](../docs/08-tests.md) |
+| `tests/repeatcheck.py` | one prompt many times: every result must be bit-identical | [08](../docs/08-tests.md) |
 | `tests/exact/` | the exact-output proof (`exact-check.sh`) | [08](../docs/08-tests.md) |
 | `tests/quality/` | the teacher-forced quality proof | [08](../docs/08-tests.md) |
 | `notes/` | the lab notes: how the setup was reached, with all measurements | - |
