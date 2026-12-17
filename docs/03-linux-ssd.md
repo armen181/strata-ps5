@@ -32,21 +32,34 @@ the kernel and modules in `debian:trixie` (gcc 14, as upstream builds it), the i
 
 ## 3.2 The PS5 boot files
 
-The PS5 starts Linux through the ps5-linux loader on the USB drive's FAT partition (`ps5_autoloader/`), which reads
-`bzImage`, `initrd.img`, `cmdline.txt` and `vram.txt` from the top of that partition. The new SSD needs the same loader.
-Plug your ps5-linux USB drive into the PC and copy its FAT partition (label `boot`; on the ps5-linux drive it is
-partition 2, physically the first one; partition 1 is the ext4 root):
+The ps5-linux loader (`ps5-linux-loader.elf`, the payload you start Linux with) reads `bzImage`, `initrd.img`,
+`cmdline.txt` and `vram.txt` from the top of the USB drive's FAT partition. The new SSD gets a partition like it. Plug your
+ps5-linux USB drive into the PC and copy its FAT partition. Go by the label `boot`, not by the number: it is partition 2 on
+an image with one system and partition 1 on the multi-system image.
 
 ```sh
 lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS      # the vfat partition labelled "boot", e.g. sdX2
 sudo mount -o ro /dev/sdX2 /mnt                  # its device name from lsblk (if your desktop mounted it, use that path)
 mkdir -p ~/ps5-bootfiles && cp -r /mnt/. ~/ps5-bootfiles/ && sudo umount /mnt
+ls ~/ps5-bootfiles                               # at least bzImage, initrd.img, cmdline.txt, vram.txt
 cat ~/ps5-bootfiles/cmdline.txt
 ```
 
+**Is there a `ps5_autoloader/` folder?** Both answers are fine. It is not part of the ps5-linux image, and Linux does not
+need it. It belongs to an autoloader on the console, for example
+[WebKit Autoloader](https://github.com/itsPLK/ps5-webkit-autoloader), and tells it to start the loader by itself:
+
+| How you start Linux today | On the new SSD |
+| --- | --- |
+| You send `ps5-linux-loader.elf` from a PC ([ps5-linux-loader](https://github.com/ps5-linux/ps5-linux-loader#5-send-the-payload), step 5), with a payload manager, or the folder is on the console (`/data/ps5_autoloader`) | nothing to do: start it the same way |
+| An autoloader reads `ps5_autoloader/` (`autoload.txt` and `ps5-linux-loader.elf`) from the USB drive | `build-ssd.sh` copies the folder |
+
+(Scripts from before 17 Dec 2026 stopped with "has no ps5_autoloader/" in the first case,
+[issue #1](https://github.com/armen181/strata-ps5/issues/1). `git pull` gets the corrected ones.)
+
 Compare your `cmdline.txt` with [`linux/ssd-os/cmdline.txt`](../linux/ssd-os/cmdline.txt). The new one keeps the
-image's settings (`console=`, `video=DP-1:1920x1080@60`, `mitigations=off`, `idle=halt`, `preempt=full`,
-`amdgpu.gttsize=13200`) and changes the root to `LABEL=ps5llm`. If your image's `video=` differs (another TV mode),
+image's settings (`console=`, `video=DP-1:1920x1080@60`, `mitigations=off`, `idle=halt`, `preempt=full`), changes the root to
+`LABEL=ps5llm` and adds the memory and clock settings explained in [3.5](#35-the-boot-line). If your image's `video=` differs (another TV mode),
 edit `linux/ssd-os/cmdline.txt` before the build. Keep it one line.
 
 ## 3.3 Build the SSD
@@ -79,8 +92,8 @@ PC's own system disk and disks under 30 GB, prints the disk and asks you to type
    packages, pinned; no kernel driver: the PS5 kernel has `amdgpu` and KFD). DNS is static (`--dns`, default
    1.1.1.1 and 8.8.8.8): no systemd-resolved, to save RAM.
 4. The password for `ps5`: it asks (or `--password-file FILE`). `sudo` needs it; SSH logins use your key.
-5. The boot partition: the loader and `vram.txt` from your boot files, the new kernel and initrd as `bzImage` and
-   `initrd.img`, and `cmdline.txt`.
+5. The boot partition: the new kernel and initrd as `bzImage` and `initrd.img`, `cmdline.txt`, and from your boot files
+   `vram.txt` (and `kexec.sh`, `lib/`, `ps5_autoloader/` if they are there).
 
 This answers "how do I log in to a system without a screen and keyboard": the user, its password, the SSH key and the
 SSH server are all set up on the PC before the first boot, and the network comes up by itself.
@@ -89,7 +102,7 @@ SSH server are all set up on the PC before the first boot, and the network comes
 
 1. Power the PS5 off. **Unplug the ps5-linux drive** and plug the SSD into the same port (the rear USB-A port). With
    both plugged in, the loader takes the first drive it finds and you cannot tell which system starts.
-2. Start Linux exactly as before. The TV shows the kernel messages and then a login prompt.
+2. Start Linux exactly as before (the same loader, started the same way). The TV shows the kernel messages and then a login prompt.
 3. Find the console's address (your router's DHCP list, or log in on the TV and run `ip -br a`). The system sends the
    same DHCP client id as the ps5-linux image, so most routers hand out the address the console had before.
 4. `ssh ps5@<ps5-ip>`. The new system has its own SSH host keys: if `ssh` warns that the host key changed, run
@@ -123,7 +136,7 @@ root=LABEL=ps5llm rw rootwait console=ttyTitania0 console=tty0 video=DP-1:1920x1
 | Parameter | Why |
 | --- | --- |
 | `root=LABEL=ps5llm` | the SSD's root; the ps5-linux drive's is `ubuntu2604`, so the two are never confused |
-| `amdgpu.gttsize=13200` | (from the image) the GPU may map up to ~12.9 GiB of system RAM |
+| `amdgpu.gttsize=13200` | (our ps5-linux image had it, newer ones may not) the GPU may map up to ~12.9 GiB of system RAM |
 | `cpufreq.default_governor=performance` | kernel 7.3.3 adds CPU clock scaling; this keeps every core at 3.2 GHz, as on 7.2.3 |
 | `ttm.pages_limit=2621440` | lets the GPU use up to 10 GiB of RAM. The default is half the RAM (7.05 GiB): the int8 K/V at 256K was refused, and the GPU paused for seconds when the limit was near |
 | `amdgpu.no_system_mem_limit=1` | the GPU compute driver's own system-memory limit (~12.4 GiB) counts the engine's page-locked RAM tier; without this the picture reader's GPU memory is refused although RAM is free |

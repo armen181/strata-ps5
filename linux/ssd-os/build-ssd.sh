@@ -8,8 +8,9 @@
 #
 #   --disk        the whole USB SSD (EVERYTHING ON IT IS ERASED). Use its /dev/disk/by-id/ name.
 #   --boot-files  a copy of the FAT partition of the USB drive your PS5 boots Linux from today (the ps5-linux image):
-#                 ps5_autoloader/ (the loader), vram.txt, and kexec.sh / lib/ if present. bzImage, initrd.img and
-#                 cmdline.txt are not used from it.
+#                 vram.txt, kexec.sh, lib/ and ps5_autoloader/ are copied if present. bzImage, initrd.img and cmdline.txt
+#                 are not used from it. ps5_autoloader/ (autoload.txt + ps5-linux-loader.elf) is not part of the ps5-linux
+#                 image: only those have it who let an autoloader start the loader from the USB drive.
 #   --ssh-key     public key(s) allowed to log in as ps5
 #   --kernel      output of ../kernel/make-kernel.sh (default /var/tmp/ps5-kernel/staging)
 #   --password-file  a file with the password for ps5 (else you are asked); sudo needs this password
@@ -36,7 +37,7 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "run with sudo"
 command -v docker >/dev/null || die "needs docker"
 [ -n "$DISK" ] && [ -n "$BOOTF" ] && [ -n "$KEY" ] || die "--disk, --boot-files and --ssh-key are required (see the top of this file)"
-[ -d "$BOOTF/ps5_autoloader" ] || die "$BOOTF has no ps5_autoloader/: copy the FAT partition of your ps5-linux USB drive"
+[ -f "$BOOTF/bzImage" ] || die "$BOOTF has no bzImage: it is not a copy of your ps5-linux USB drive's FAT partition (label boot)"
 [ -s "$KEY" ] && grep -qE '^(ssh-|ecdsa-)' "$KEY" || die "$KEY is not an SSH public key"
 [ -f "$KST/boot/vmlinuz-7.3.3" ] && [ -f "$KST/boot/initrd.img-7.3.3" ] && [ -d "$KST/lib/modules/7.3.3" ] \
   || die "no kernel in $KST: run ../kernel/make-kernel.sh first"
@@ -113,13 +114,14 @@ else
   until docker run --rm -it -v "$M":/target ps5llm-builder chroot /target passwd ps5; do echo "again:"; done
 fi
 
-echo "== boot partition: the PS5 loader, kernel 7.3.3, boot line"
+echo "== boot partition: kernel 7.3.3, boot line, your drive's other boot files"
 mkdir -p "$M/boot/efi"; mount "$P2" "$M/boot/efi"
 F="$M/boot/efi"
-cp -r "$BOOTF/ps5_autoloader" "$F/"
+if [ -d "$BOOTF/ps5_autoloader" ]; then cp -r "$BOOTF/ps5_autoloader" "$F/"
+else echo "note: no ps5_autoloader/ in $BOOTF: fine, start the ps5-linux loader the way you do today (docs/03-linux-ssd.md, 3.2)"; fi
 for f in vram.txt kexec.sh; do [ -f "$BOOTF/$f" ] && cp "$BOOTF/$f" "$F/"; done
 [ -d "$BOOTF/lib" ] && cp -r "$BOOTF/lib" "$F/"
-[ -f "$F/vram.txt" ] || echo "note: no vram.txt in $BOOTF (the ps5-linux image has one: 0x20000000 = 512 MiB)"
+[ -f "$F/vram.txt" ] || { echo 0x20000000 > "$F/vram.txt"; echo "note: no vram.txt in $BOOTF: wrote the ps5-linux image's value, 0x20000000 = 512 MiB"; }
 cp "$HERE/cmdline.txt" "$F/cmdline.txt"
 "$HERE/../kernel/install-kernel.sh" "$M" "$F" "$KST" >/dev/null
 sync

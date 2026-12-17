@@ -58,31 +58,71 @@ the reference hashes of this setup.
 
 ## 5.4 Update an older build
 
-The patch changed on 17 Dec 2026: three fixes ([Problems found and fixed](09-how-it-works.md#problems-found-and-fixed)) and
-faster prompt reading.
-`build-engine.sh` does not touch a source tree that is already there, so move the old one aside first:
+First see which version you have. On the console:
+
+```sh
+cd /data/build/q4/Strata-v0229
+grep -c STRATA_PLE_FENCE engine/src/core/verify.cpp        # A
+grep -c stop_above_tokens terminal/serve/server.py         # B
+```
+
+| A | B | Your version | What to do |
+| --- | --- | --- | --- |
+| 0 | 0 | from before 17 Dec 2026 | [rebuild](#rebuild-from-a-version-before-17-dec-2026), about 25 minutes. **Please do: that engine can stop in normal chats.** |
+| 1 or more | 0 | the first update of 17 Dec 2026 | [update the server](#update-the-server-from-the-first-update), about 2 minutes, nothing to compile |
+| 1 or more | 1 or more | the current one | nothing |
+
+The SSD system, the kernel, ROCm and the model files stay as they are in both cases.
+
+### Update the server (from the first update)
+
+Only the server (Python) and the configuration changed:
 
 ```sh
 cd ~/strata-ps5 && git pull
 sudo systemctl stop qwen4
-mv /data/build/q4/Strata-v0229 /data/build/q4/Strata-v0229.old
+cd /data/build/q4/Strata-v0229
+git -C ~/strata-ps5 show df1e948:qwen4/ps5-qwen4-strata-v0229.patch | git apply -R     # the first update's patch off
+git apply ~/strata-ps5/qwen4/ps5-qwen4-strata-v0229.patch                              # the current one on
+cp /data/build/q4/ps5/q4-default.json /data/build/q4/ps5/q4-default.before.json         # to go back
+cp ~/strata-ps5/qwen4/config/q4-default.json /data/build/q4/ps5/      # keep your own changes, if any
+sudo systemctl start qwen4
+```
+
+### Rebuild (from a version before 17 Dec 2026)
+
+The rebuild brings the fixes ([Problems found and fixed](09-how-it-works.md#problems-found-and-fixed)) and faster prompt
+reading. `build-engine.sh` does not touch a source tree that is already there, so move the old one aside first:
+
+```sh
+cd ~/strata-ps5 && git pull
+sudo systemctl stop qwen4
+mv /data/build/q4/Strata-v0229 /data/build/q4/Strata-v0229.old                          # these three: to go back
+cp /data/build/q4/build-engine-gfx1013/strata /data/build/q4/strata.old
+cp /data/build/q4/ps5/q4-default.json /data/build/q4/ps5/q4-default.before.json
 ~/strata-ps5/qwen4/scripts/build-engine.sh        # ~25 minutes
 cp ~/strata-ps5/qwen4/config/q4-default.json /data/build/q4/ps5/      # the new switches; keep your own changes, if any
 sudo systemctl start qwen4
 ```
 
-If your config's `exe` points at a copy of the binary, copy the new one there too. To see which version a source tree is
-(0: the old patch, 1 or more: the new one):
+If your config's `exe` points at a copy of the binary, copy the new one there too. The old config still works with the new engine, only without the faster prompts and the picture protection.
 
-```sh
-grep -c STRATA_PLE_FENCE /data/build/q4/Strata-v0229/engine/src/core/verify.cpp
-```
+Rebuild rather than work around it. For the freeze alone, removing `STRATA_PS5_STAGE_GROW` from the config's `env` helps
+until then (answers get a little slower; restart the server). An earlier version of this page also said to set
+`STRATA_VERIFY_DEVICE_PLAN` to `0`: **do not do that with the old engine**. Two of our three test runs with it ended in
+a GPU page fault (each also had one other non-default switch, so the exact cause is not proven). The new engine runs
+with `1`.
 
-The old config still works with the new engine, only without the faster prompts and the picture protection.
+### After either update
 
-If you cannot rebuild now, two changes in the config's `env` avoid the first two problems: remove
-`STRATA_PS5_STAGE_GROW` (answers get a little slower) and set `STRATA_VERIFY_DEVICE_PLAN` to `0`. Then restart the
-server.
+1. Check: `curl -s http://127.0.0.1:8095/health` says `"status": "ok"`. `exact/exact-check.sh` ([08](08-tests.md#85-exact-output))
+   proves that your build gives this setup's exact output; copy the new test scripts first
+   (`cd ~/strata-ps5/qwen4 && cp tests/*.sh tests/*.py /data/build/q4/ps5/ && cp -r tests/exact tests/quality /data/build/q4/ps5/`).
+2. Optional: the new configuration works with the n-gram table you have. For the larger one run `get-model.sh` again; for
+   another model size see [06](06-model.md#another-model-size).
+3. To go back after a rebuild: stop the service, put `Strata-v0229.old`, `strata.old` (as
+   `build-engine-gfx1013/strata`) and `q4-default.before.json` back in their places, start it. After the server update: the same
+   two `git apply` lines with the patches swapped, and the old config.
 
 ## Later: rebuild after a change
 

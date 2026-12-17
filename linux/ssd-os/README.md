@@ -2,8 +2,8 @@
 
 `sudo ./build-ssd.sh --disk /dev/disk/by-id/usb-... --boot-files DIR --ssh-key KEY.pub` builds it on a PC with Docker:
 GPT (FAT32 `PS5LLMBOOT` + ext4 `ps5llm`), `mmdebstrap` with `packages.txt`, `configure.sh` (the files in `overlay/`,
-user `ps5`, services, ROCm 7.2.4), the password, the PS5 loader from your ps5-linux boot drive, the kernel from
-`../kernel`, `cmdline.txt`. **It erases the disk you name.** Guide: [docs/03-linux-ssd.md](../../docs/03-linux-ssd.md).
+user `ps5`, services, ROCm 7.2.4), the password, the kernel from `../kernel`, `cmdline.txt`,
+and `vram.txt` (with `ps5_autoloader/`, if you have one) from your ps5-linux boot drive. **It erases the disk you name.** Guide: [docs/03-linux-ssd.md](../../docs/03-linux-ssd.md).
 
 | `overlay/` file | What |
 | --- | --- |

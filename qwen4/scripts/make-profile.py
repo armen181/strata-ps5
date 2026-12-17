@@ -10,6 +10,9 @@ Qwen4-35B-A3B-Compact.strata, revision e41f3637, 11.5 GB) divided by the size of
       /data/models/qwen4-35b-a3b-gsq-rco/pack-iq3xxs-eb profile-strp-perbyte.bin
   -> sha256 acb17c55b596d050865614db97594554455f1ab2c5caf4d032661b487182782f, 81,944 bytes
 
+The profiles of the other sizes (profile-strp-perbyte-q4ks.bin, -iq2s.bin) are made the same way from their own PACK_DIR.
+The table sits near the start of the .strata file, so its first 8 MB are enough: curl -r 0-8388607 -L -o head.strata URL.
+
 The table is found by a fixed signature (record count + its first record): another revision of the .strata file may not
 contain it.
 """
