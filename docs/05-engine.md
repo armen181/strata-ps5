@@ -15,7 +15,7 @@ On the PS5, as `ps5`, with ROCm and `~/compat` from step 4. Stop the server firs
 | The engine binary | `/data/build/q4/build-engine-gfx1013/strata` |
 | The server (Python, run from the same tree by `q4serve.sh`) | `/data/build/q4/Strata-v0229/terminal` |
 
-The script clones Strata, checks out v0.2.29, applies the patch (36 files) and builds with ROCm's clang for `gfx1013`
+The script clones Strata, checks out v0.2.29, applies the patch (44 files) and builds with ROCm's clang for `gfx1013`
 (`STRATA_GEOMETRY=q4_lite`, `STRATA_NATIVE_EXPERTS=ON`, everything else at Strata's defaults). By hand:
 
 ```sh
@@ -55,6 +55,34 @@ ls -la /data/build/q4/build-engine-gfx1013/strata /data/build/q4/build-vision-hi
 
 The real check needs the model (step 6): [08](08-tests.md) runs the engine on three prompts and compares the output with
 the reference hashes of this setup.
+
+## 5.4 Update an older build
+
+The patch changed on 17 Dec 2026: three fixes ([Problems found and fixed](09-how-it-works.md#problems-found-and-fixed)) and
+faster prompt reading.
+`build-engine.sh` does not touch a source tree that is already there, so move the old one aside first:
+
+```sh
+cd ~/strata-ps5 && git pull
+sudo systemctl stop qwen4
+mv /data/build/q4/Strata-v0229 /data/build/q4/Strata-v0229.old
+~/strata-ps5/qwen4/scripts/build-engine.sh        # ~25 minutes
+cp ~/strata-ps5/qwen4/config/q4-default.json /data/build/q4/ps5/      # the new switches; keep your own changes, if any
+sudo systemctl start qwen4
+```
+
+If your config's `exe` points at a copy of the binary, copy the new one there too. To see which version a source tree is
+(0: the old patch, 1 or more: the new one):
+
+```sh
+grep -c STRATA_PLE_FENCE /data/build/q4/Strata-v0229/engine/src/core/verify.cpp
+```
+
+The old config still works with the new engine, only without the faster prompts and the picture protection.
+
+If you cannot rebuild now, two changes in the config's `env` avoid the first two problems: remove
+`STRATA_PS5_STAGE_GROW` (answers get a little slower) and set `STRATA_VERIFY_DEVICE_PLAN` to `0`. Then restart the
+server.
 
 ## Later: rebuild after a change
 

@@ -10,6 +10,30 @@ move between them while the model runs.
 > jailbreak, no PS5 firmware, no keys and no model weights. You need a PS5 that already boots Linux with the
 > [ps5-linux](https://github.com/ps5-linux) project.
 
+## Updates
+
+**17 Dec 2026: please rebuild the engine** ([how](docs/05-engine.md#54-update-an-older-build), about 25 minutes).
+
+Fixed:
+
+- **The engine stopped during normal chats** ("no progress for 60 s", then `SIGABRT`,
+  [issue #2](https://github.com/armen181/strata-ps5/issues/2)): a deadlock in the code that grows the read-buffer pool.
+- **Slightly wrong results now and then**, mostly after long prompts: the GPU sometimes used the n-gram data of the previous
+  words. Of 29 identical 8.7K-token requests to the old engine, 9 gave results that were not bit-identical (small
+  differences that can change a word now and then); with the new one 0 of 29.
+- **Pictures in a long conversation could end the service**: here it once ran out of RAM that way. The server now checks the
+  RAM first. We could not make the old version fail a second time, so this is a protection, not a proven cure.
+
+Faster prompt reading, with bit-identical results (text prompts):
+
+| Prompt | Before | Now |
+| --- | --- | --- |
+| 8K tokens | 581 tok/s | **674 tok/s** |
+| 35K tokens | 629 tok/s | **762 tok/s** |
+| 144K tokens | 575 tok/s | **765 tok/s** |
+
+Causes and details: [Problems found and fixed](docs/09-how-it-works.md#problems-found-and-fixed).
+
 ## What it does
 
 Measured on one PS5 (standard model, 36 GPU compute units, 14.4 GiB RAM visible to Linux, 1 TB M.2), 10 Dec 2026:
@@ -19,15 +43,18 @@ Measured on one PS5 (standard model, 36 GPU compute units, 14.4 GiB RAM visible 
 | Model | ISTA-DASLab Qwen4-35B-A3B GSQ-RCO **IQ3_XXS** GGUF, Qwen's MTP draft layer (3 tokens drafted per step) |
 | Context | **256K tokens** (262,144); K/V cache **int8**, grown in steps as the conversation grows |
 | Answer speed (server, warm) | code **~75 tok/s**, prose **~60 tok/s**, math **~67 tok/s** |
-| Prompt reading | ~600-640 tok/s for an 8K prompt; **~515 tok/s for a 250K prompt** (needle found) |
-| Pictures | on demand: the GPU picture reader starts with the first picture (~8 s), then 4-8 s per picture answer |
+| Prompt reading (17 Dec 2026) | ~670 tok/s for an 8K prompt, ~760 for 35K to 144K, **~735 tok/s for a 250K prompt** (needle found) |
+| Pictures | on demand: the GPU picture reader starts with the first picture (~8 s), then 4-8 s per picture answer (9-16 s in conversations of about 100K tokens and more) |
 | Free RAM | lowest 1.2 GiB during a 250K-token prompt; the OS itself uses ~600 MiB |
 | API | OpenAI (`/v1/chat/completions`) and Anthropic (`/v1/messages`) compatible, web chat UI on port 8095 |
 
 Quality: since 9 Dec 2026 every speed change was accepted only if the model's output stayed **bit-identical**
-(greedy reference hashes, and 60,842 teacher-forced positions compared logit by logit). Some earlier changes (the
-prompt GEMM, grouped expert products, the 3-token draft window) change rounding, which flips near-tie tokens; the lab
-notes record each one. The K/V cache format is the main quality choice: int8 against an fp16 cache gives top-1
+(greedy reference hashes, and 60,842 teacher-forced positions compared logit by logit). One of them still had a timing
+bug that these checks missed (fixed on 17 Dec, see above), so the same request is now also checked many times in a row.
+That check also shows a small difference between repeated requests of about 110K tokens, in the old and the new engine
+alike; its cause is not found yet ([docs/08](docs/08-tests.md#the-same-request-again-and-again)).
+Some earlier changes (the prompt GEMM, grouped expert products, the 3-token draft window) change rounding, which flips
+near-tie tokens; the lab notes record each one. The K/V cache format is the main quality choice: int8 against an fp16 cache gives top-1
 agreement 0.852 and KL 0.272 (two fp16 runs that differ only in rounding: 0.858 and 0.257; the older q4_0 cache:
 0.824 and 0.360). Details: [docs/09-how-it-works.md](docs/09-how-it-works.md).
 
