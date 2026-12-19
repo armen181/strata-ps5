@@ -34,8 +34,7 @@ the kernel and modules in `debian:trixie` (gcc 14, as upstream builds it), the i
 (initramfs-tools, `MODULES=most`, zstd, as the ps5-linux image).
 
 The measured `MemTotal` for every firmware/loader pairing — which combination gives the full ~8 GB — is tabulated in
-[linux/kernel/README.md](../linux/kernel/README.md): *Without TMR Patch - Option A* and *With TMR Patch (memory
-reclaim) - Option B*.
+the *Overview* matrix under *TMR Memory Reclaim Patch* in [linux/kernel/README.md](../linux/kernel/README.md).
 
 ## 3.2 The PS5 boot files
 
