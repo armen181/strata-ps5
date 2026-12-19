@@ -21,4 +21,6 @@ __pycache__/
 *.o
 api_key
 .env
+# editor settings
+.vscode/
 /archive/linux/image/runtime/

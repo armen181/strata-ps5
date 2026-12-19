@@ -11,6 +11,7 @@ from its own source, or (where marked) partly contained here as a patch.
 | [Strata](https://github.com/Niko1221/Strata) v0.2.29 by Niko1221 and contributors | engine, server, picture reader, model tools; `qwen4/ps5-qwen4-strata-v0229.patch` modifies it | MIT | patch contained, source downloaded |
 | [ps5-linux](https://github.com/ps5-linux) (ps5-linux-patches `da36fbe`, the loader, the Ubuntu image) | Linux on the PS5 | GPL-2.0 (kernel), per package | downloaded / copied from your own boot drive |
 | Linux kernel 7.3.3 | `linux/kernel/gfx1013-runlist-flush.patch` changes its `amdgpu` driver; the patched kernel stays GPL-2.0 | GPL-2.0 | patch contained, source downloaded |
+| [VivaLaVent/ps5-bazzite-deck](https://github.com/VivaLaVent/ps5-bazzite-deck) at `e6361c1` | `linux/kernel/ps5-tmr-reclaim.patch` adds TMR-aware memory reclaim to the kernel's ps5 platform code (Option B builds, firmware > 7.x, only) | GPL-2.0-only | patch contained |
 | Ubuntu 26.04 packages, `linux-firmware` | the SSD system (`linux/ssd-os/packages.txt`) | per package | downloaded |
 | [ROCm](https://rocm.docs.amd.com/) 7.2.4 (AMD) | HIP runtime, compilers, rocBLAS, hipBLASLt | AMD's licenses (mostly MIT) | downloaded |
 | [boondocklabs/rocm-libraries](https://github.com/boondocklabs/rocm-libraries), branch `gfx1013-cyanskillfish` (ROCm PR #8838) | rocBLAS for gfx1013 | MIT | downloaded |
