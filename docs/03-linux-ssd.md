@@ -33,6 +33,10 @@ linux-loader 2.5, Option B (`--tmr`) for firmware > 7.x with a recent loader —
 the kernel and modules in `debian:trixie` (gcc 14, as upstream builds it), the initrd in `ubuntu:26.04`
 (initramfs-tools, `MODULES=most`, zstd, as the ps5-linux image).
 
+The measured `MemTotal` for every firmware/loader pairing — which combination gives the full ~8 GB — is tabulated in
+[linux/kernel/README.md](../linux/kernel/README.md): *Without TMR Patch - Option A* and *With TMR Patch (memory
+reclaim) - Option B*.
+
 ## 3.2 The PS5 boot files
 
 The ps5-linux loader (`ps5-linux-loader.elf`, the payload you start Linux with) reads `bzImage`, `initrd.img`,

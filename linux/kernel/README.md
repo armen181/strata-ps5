@@ -11,6 +11,8 @@ result onto the SSD. Guide: [docs/03-linux-ssd.md](../../docs/03-linux-ssd.md).
 (module parameter `ps5_gfx1013_runlist_flush`: 0 off, 1 unmap, 2 map, 3 both; the SSD system sets 3). Written for
 7.2.3 ([archive/docs/03-gpu-driver.md](../../archive/docs/03-gpu-driver.md)), applies to 7.3.3 with offsets.
 
+## TMR Memory Reclaim Patch
+
 `ps5-tmr-reclaim.patch`: from [VivaLaVent/ps5-bazzite-deck](https://github.com/VivaLaVent/ps5-bazzite-deck) at `e6361c1`
 (GPL-2.0-only). PS5 early-boot memory reclaim: reads the loader's preserved HPSM TMR table after the E820 import,
 validates it against the known retail loader layouts and releases the reserved DRAM around the protected TMR ranges
@@ -22,3 +24,26 @@ firmware <= 7.x (e.g. 5.5) with linux-loader 2.5 the unpatched kernel gives `Mem
 one drops to `7053064 kB`; on firmware > 7.x (e.g. 13.x) with a recent loader it is the other way round and the patch
 reclaims the window back. So build **Option A** (`--no-tmr`, no patch) for firmware <= 7.x + linux-loader 2.5, and
 **Option B** (`--tmr`, default, with the patch) for firmware > 7.x + a recent loader.
+
+### Overview
+
+| Build | Firmware | linux-loader | `MemTotal` | Result |
+| --- | --- | --- | --- | --- |
+| Option A (no TMR patch) | <= 7.x | 2.5 | 7991996 kB | ✅ full ~8 GB |
+| Option A (no TMR patch) | <= 7.x | recent | 7053044 kB | ⚠️ ~1 GB less |
+| Option B (TMR patch) | <= 7.x | 2.5 | 7053044 kB | ⚠️ ~1 GB less |
+| Option B (TMR patch) | <= 7.x | recent | 7053044 kB | ⚠️ ~1 GB less |
+| Option B (TMR patch) | > 7.x | recent | 7991604 kB | ✅ full ~8 GB |
+
+Full ~8 GB comes from **Option A on firmware <= 7.x with linux-loader 2.5**, or
+**Option B on firmware > 7.x with a recent loader** (since ~22 Oct 2026)
+
+Every other measured pairing loses ~1 GB!
+
+ℹ️ This was tested wit Firmware 5.5 and 13.40 only! The firmware boundaries inside the table came from the linux loader release notes.
+
+The following command was used to get the MemTotal values:
+
+```sh
+grep '^MemTotal:' /proc/meminfo
+```
