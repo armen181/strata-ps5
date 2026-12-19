@@ -113,7 +113,10 @@ Teacher-forced against an fp16 K/V run, 13,651 positions:
 - **`ps5-tmr-reclaim.patch`** (from [ps5-bazzite-deck](https://github.com/VivaLaVent/ps5-bazzite-deck), GPL-2.0-only):
   reads the loader's preserved TMR table (HPSM) during early boot and releases the reserved DRAM around the
   hardware-protected TMR ranges back to Linux — the base/Slim 16 MiB-1 GiB window and the Pro DDR5 windows. Unrecognized
-  layouts are left unchanged without probing; invalid tables keep the conservative window.
+  layouts are left unchanged without probing; invalid tables keep the conservative window. It only pays off on newer
+  firmware: on firmware <= 7.x with linux-loader 2.5 it *lowers* MemTotal (7991984 kB -> 7053064 kB), while on
+  firmware > 7.x with a recent loader it reclaims the window back — hence the two kernel builds in `make-kernel.sh`
+  (`--no-tmr` = Option A for firmware <= 7.x + loader 2.5, `--tmr` = Option B for firmware > 7.x + a recent loader).
 - **`ttm.pages_limit`** and **`amdgpu.no_system_mem_limit`**: see [03](03-linux-ssd.md).
 
 ## Problems found and fixed

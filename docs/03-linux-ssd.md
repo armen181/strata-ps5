@@ -20,14 +20,16 @@ Everything in this step runs on your **PC** (Linux, Docker, `sudo`), until "Firs
 
 ```sh
 cd ~/strata-ps5/linux/kernel
-./make-kernel.sh                 # -> /var/tmp/ps5-kernel/staging   (15-40 min, ~12 GB in /var/tmp)
+./make-kernel.sh --tmr           # Option B, firmware > 7.x  -> /var/tmp/ps5-kernel/staging  (15-40 min, ~12 GB)
+./make-kernel.sh --no-tmr        # Option A, firmware <= 7.x -> same workdir, without the TMR patch
 ```
 
 It downloads Linux 7.3.3 from kernel.org and `linux.patch`, `.config` and `firmware/amdgpu/ps5_vcn.bin` of
 [ps5-linux-patches](https://github.com/ps5-linux/ps5-linux-patches) at commit `da36fbe`, checks each file's SHA-256
-against the one this setup was built from, applies the ps5-linux patch, this folder's `gfx1013-runlist-flush.patch`
-(an opt-in compute runlist rebuild) and `ps5-tmr-reclaim.patch` (TMR-aware memory reclaim; see
-[09](09-how-it-works.md)), and builds in Docker:
+against the one this setup was built from, applies the ps5-linux patch and this folder's `gfx1013-runlist-flush.patch`
+(an opt-in compute runlist rebuild), plus `ps5-tmr-reclaim.patch` (TMR-aware memory reclaim) only for `--tmr`
+(Option B); see [09](09-how-it-works.md) for the firmware caveat — Option A (`--no-tmr`) is for firmware <= 7.x with
+linux-loader 2.5, Option B (`--tmr`) for firmware > 7.x with a recent loader — and builds in Docker:
 the kernel and modules in `debian:trixie` (gcc 14, as upstream builds it), the initrd in `ubuntu:26.04`
 (initramfs-tools, `MODULES=most`, zstd, as the ps5-linux image).
 
