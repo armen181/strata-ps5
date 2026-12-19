@@ -110,6 +110,10 @@ Teacher-forced against an fp16 K/V run, 13,651 positions:
 - **`gfx1013-runlist-flush.patch`** (ours, opt-in, `amdgpu ps5_gfx1013_runlist_flush=3`): rebuilds the compute runlist
   after every KFD/SVM map and unmap so the GPU drops stale translations. Written for kernel 7.2.3 (idea from the BC-250
   community); kept on with 7.3.3.
+- **`ps5-tmr-reclaim.patch`** (from [ps5-bazzite-deck](https://github.com/VivaLaVent/ps5-bazzite-deck), GPL-2.0-only):
+  reads the loader's preserved TMR table (HPSM) during early boot and releases the reserved DRAM around the
+  hardware-protected TMR ranges back to Linux — the base/Slim 16 MiB-1 GiB window and the Pro DDR5 windows. Unrecognized
+  layouts are left unchanged without probing; invalid tables keep the conservative window.
 - **`ttm.pages_limit`** and **`amdgpu.no_system_mem_limit`**: see [03](03-linux-ssd.md).
 
 ## Problems found and fixed

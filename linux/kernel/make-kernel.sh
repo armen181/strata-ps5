@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build the PS5 kernel used by this setup on a Linux PC with Docker: Linux 7.3.3 + ps5-linux-patches da36fbe (its
-# linux.patch, .config and ps5_vcn.bin) + gfx1013-runlist-flush.patch from this folder. Every download is checked
-# against the SHA-256 it had when this setup was built (9 Dec 2026).
+# linux.patch, .config and ps5_vcn.bin) + gfx1013-runlist-flush.patch and ps5-tmr-reclaim.patch from this folder.
+# Every download is checked against the SHA-256 it had when this setup was built (9 Dec 2026).
 #
 #   ./make-kernel.sh [WORKDIR]          default WORKDIR: /var/tmp/ps5-kernel  (needs ~12 GB free; 15-40 min)
 #
@@ -33,7 +33,10 @@ sha bbd15ab65e76178c2918e8224b6ab4ab1711f1b59d935ee131ab188a9712e596 ps5-linux-p
 echo "== unpack and patch"
 rm -rf linux-$KVER
 tar xf linux-$KVER.tar.xz
-( cd linux-$KVER && patch -p1 -s < ../linux.patch && patch -p1 -s < "$HERE/gfx1013-runlist-flush.patch" )
+# ps5-tmr-reclaim.patch: from VivaLaVent/ps5-bazzite-deck @ e6361c1 (2026-12-18),
+# kernel/patches/20-platform/ps5-tmr-reclaim.patch, SHA-256
+# e87373acd875ae5077a8b2961abb22b96fa659a4dbfb5120476fe5363503dded (GPL-2.0-only).
+( cd linux-$KVER && patch -p1 -s < ../linux.patch && patch -p1 -s < "$HERE/gfx1013-runlist-flush.patch" && patch -p1 -s < "$HERE/ps5-tmr-reclaim.patch" )
 cp "$HERE/build-kernel.sh" "$HERE/build-initrd.sh" .
 
 echo "== build the kernel (debian:trixie, gcc 14, as upstream); log: $W/kmake.log"

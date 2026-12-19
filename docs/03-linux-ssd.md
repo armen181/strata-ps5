@@ -25,8 +25,9 @@ cd ~/strata-ps5/linux/kernel
 
 It downloads Linux 7.3.3 from kernel.org and `linux.patch`, `.config` and `firmware/amdgpu/ps5_vcn.bin` of
 [ps5-linux-patches](https://github.com/ps5-linux/ps5-linux-patches) at commit `da36fbe`, checks each file's SHA-256
-against the one this setup was built from, applies the ps5-linux patch and this folder's
-`gfx1013-runlist-flush.patch` (an opt-in compute runlist rebuild, see [09](09-how-it-works.md)), and builds in Docker:
+against the one this setup was built from, applies the ps5-linux patch, this folder's `gfx1013-runlist-flush.patch`
+(an opt-in compute runlist rebuild) and `ps5-tmr-reclaim.patch` (TMR-aware memory reclaim; see
+[09](09-how-it-works.md)), and builds in Docker:
 the kernel and modules in `debian:trixie` (gcc 14, as upstream builds it), the initrd in `ubuntu:26.04`
 (initramfs-tools, `MODULES=most`, zstd, as the ps5-linux image).
 
